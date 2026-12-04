@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} — {{ title }} | AUTOFRAG{% endblock %}
+{% block content %}
+<section class="error-page">
+    <div class="error-card">
+        <span class="eyebrow">AUTOFRAG</span>
+        <h1>{{ status_code }}</h1>
+        <h2>{{ title }}</h2>
+        <p>{{ message }}</p>
+        <div class="error-actions">
+            <a href="{{ url_for('store.home') }}" class="btn-primary">Return Home</a>
+            <a href="{{ url_for('store.shop') }}" class="btn-secondary">Explore Collection</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

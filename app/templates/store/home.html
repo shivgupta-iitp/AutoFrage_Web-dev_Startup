@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+{% block title %}AUTOFRAG — The Art of Leaving a Trace{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{% endblock %}
+
+{% block content %}
+<!-- SECTION 2: SIGNATURE CAMPAIGN HERO (#171715) -->
+<section class="hero-stage">
+    <div class="hero-bg-layer"
+         {% if hero_banner.get('image_url') %}style="background-image: url('{{ hero_banner.get('image_url') }}');"{% endif %}
+         aria-hidden="true"></div>
+    <canvas id="hero-mist-canvas" class="hero-mist-canvas" aria-hidden="true"></canvas>
+
+    <div class="hero-grid">
+        <div class="hero-copy">
+            <div class="hero-kicker">
+                <span class="hero-kicker-line" aria-hidden="true"></span>
+                <span>{{ hero_banner.get('eyebrow', 'AUTOFRAG PARFUM') }}</span>
+            </div>
+            <h1 class="hero-title">
+                The Art of <em>Leaving a Trace.</em>
+            </h1>
+            <p class="hero-lead">
+                {{ hero_banner.get('subtitle', 'Modern Eau de Parfum compositions built around transparent olfactory notes, warmth, and quiet presence.') }}
+            </p>
+            <div class="hero-cta-row">
+                <a href="{{ hero_banner.get('cta_url', url_for('store.shop')) }}" class="btn-primary magnetic-btn">
+                    Discover the Collection
+                </a>
+            </div>
+        </div>
+
+        <div class="hero-visual-stage">
+            <div id="hero-flacon-parallax" class="flacon-parallax">
+                <svg class="flacon-aura-svg" viewBox="0 0 400 400" fill="none" aria-hidden="true">
+                    <circle class="aura-ring aura-ring-1" cx="200" cy="200" r="148" stroke="rgba(215,200,181,0.28)" stroke-width="1"/>
+                    <circle class="aura-ring aura-ring-2" cx="200" cy="200" r="174" stroke="rgba(166,95,61,0.3)" stroke-width="1" stroke-dasharray="4 8"/>
+                    <circle class="aura-ring aura-ring-3" cx="200" cy="200" r="196" stroke="rgba(243,239,232,0.12)" stroke-width="1"/>
+                </svg>
+                <div class="flacon-frame">
+                    <img src="{{ (perfume_of_month.image_url if perfume_of_month and perfume_of_month.image_url else url_for('static', filename='images/placeholder-bottle.svg')) }}"
+                         alt="{{ perfume_of_month.name if perfume_of_month else 'AUTOFRAG Perfume Flacon' }}">
+                    <div class="flacon-caption">
+                        {{ perfume_of_month.name if perfume_of_month else 'Signature Edition' }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <a href="#brand-intro" class="hero-scroll-cue" aria-label="Scroll to introduction">
+        <span>Scroll</span>
+        <span class="scroll-line" aria-hidden="true"></span>
+    </a>
+</section>
+
+<!-- SECTION 3: BRAND INTRODUCTION (#F3EFE8) -->
+<section id="brand-intro" class="brand-intro-section">
+    <div class="container brand-intro-grid reveal-item">
+        <div>
+            <span class="eyebrow">The House</span>
+            <p class="muted-note">Modern Niche Perfumery &middot; India</p>
+        </div>
+        <div>
+            <h2 class="brand-intro-quote">A fragrance is never merely worn—it becomes part of how a moment is remembered.</h2>
+            <p class="brand-intro-body">
+                AUTOFRAG approaches perfumery as personal architecture. Rather than hiding behind abstract adjectives, every bottle shares its complete top, heart, and base structure so you can choose scents by mood, season, and skin chemistry.
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 4: FEATURED FRAGRANCES (#F3EFE8) -->
+<section class="featured-section">
+    <div class="container section-header-editorial reveal-item">
+        <div>
+            <span class="eyebrow">Signature Editions</span>
+            <h2>Featured Fragrances</h2>
+        </div>
+        <a href="{{ url_for('store.shop') }}" class="editorial-link">Explore Full Collection &rarr;</a>
+    </div>
+
+    {% if best_sellers %}
+    <div class="container">
+        {% set lead_product = best_sellers[0] %}
+        <article class="asymmetric-feature reveal-item">
+            <a href="{{ url_for('store.product_detail', slug=lead_product.slug) }}" class="asymmetric-feature-img">
+                <img src="{{ lead_product.image_url or url_for('static', filename='images/placeholder-bottle.svg') }}" alt="{{ lead_product.name }}" loading="lazy">
+            </a>
+            <div class="asymmetric-feature-copy">
+                <span class="eyebrow">{{ lead_product.fragrance_family }} &middot; {{ lead_product.concentration }}</span>
+                <h3>{{ lead_product.name }}</h3>
+                <p style="margin-bottom: 1.4rem;">{{ lead_product.short_description or lead_product.description }}</p>
+                <div class="spotlight-meta" style="margin-bottom: 1.6rem;">
+                    <strong>From {{ lead_product.min_price | inr }}</strong>
+                    {% if lead_product.available_sizes %}
+                        <span>{% for sz in lead_product.available_sizes %}{{ sz }}{% if not loop.last %} &middot; {% endif %}{% endfor %}</span>
+                    {% endif %}
+                </div>
+                <a href="{{ url_for('store.product_detail', slug=lead_product.slug) }}" class="btn-primary magnetic-btn">Explore Fragrance</a>
+            </div>
+        </article>
+    </div>
+
+    {% set grid_products = best_sellers | rejectattr('id', 'equalto', lead_product.id) | list %}
+    {% if grid_products %}
+    <div class="product-grid">
+        {% for p in grid_products %}
+            <div class="reveal-item" style="--reveal-delay: {{ loop.index0 * 80 }}ms">
+                {% include 'partials/_product_card.html' %}
+            </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state container">
+        <p>Published fragrances from your catalogue will appear here.</p>
+        <a href="{{ url_for('store.shop') }}" class="btn-secondary">Visit Shop</a>
+    </div>
+    {% endif %}
+</section>
+
+<!-- SECTION 5: DISCOVER FRAGRANCE BY SCENT (#D7C8B5 WARM SAND) -->
+{% if families %}
+<section class="sand-section">
+    <div class="container section-header-editorial reveal-item">
+        <div>
+            <span class="eyebrow">Olfactory Families</span>
+            <h2>Discover Fragrance by Scent</h2>
+        </div>
+        <a href="{{ url_for('store.fragrance_finder') }}" class="editorial-link">Take the Fragrance Finder &rarr;</a>
+    </div>
+    <div class="family-mood-grid container">
+        {% set mood_copy = {
+            'Oriental': 'Warm saffron, resinous amber, and enveloping spices.',
+            'Oriental Woody': 'Velvety amber, warm resin, and structured night woods.',
+            'Woody': 'Dry vetiver, cedar, sandalwood, and deep nocturnal oud.',
+            'Woody Amber': 'Resinous woods softened by golden amber warmth.',
+            'Citrus': 'Crisp bergamot and sunlit zest for daytime clarity.',
+            'Fresh Citrus': 'Sunlit bergamot peel and crisp aromatic brightness.',
+            'Floral': 'Modern rose, neroli blossom, and luminous petals.',
+            'Fresh': 'Clean mineral and airy botanicals suited to warm weather.',
+            'Gourmand': 'Velvety vanilla bean and toasted warmth.',
+            'Aquatic': 'Coastal sea salt and open air.'
+        } %}
+        {% for fam in families %}
+        <a href="{{ url_for('store.shop', family=fam) }}"
+           class="family-mood-card reveal-item"
+           style="--reveal-delay: {{ loop.index0 * 70 }}ms">
+            <span>Family</span>
+            <h3>{{ fam }}</h3>
+            <p>{{ mood_copy.get(fam, 'Browse ' ~ fam ~ ' compositions in our catalogue.') }}</p>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- SECTION 6: THE FRAGRANCE EXPERIENCE (#3E4438 DEEP MOSS) -->
+<section class="olfactory-stage">
+    <div class="container olfactory-grid">
+        <div class="olfactory-visual reveal-item">
+            <svg class="olfactory-rings-svg" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+                <circle class="pyramid-ring active" data-ring="top" cx="180" cy="180" r="76" stroke="rgba(215,200,181,0.34)" stroke-width="1.2"/>
+                <circle class="pyramid-ring" data-ring="heart" cx="180" cy="180" r="122" stroke="rgba(215,200,181,0.26)" stroke-width="1.2" stroke-dasharray="5 6"/>
+                <circle class="pyramid-ring" data-ring="base" cx="180" cy="180" r="166" stroke="rgba(215,200,181,0.2)" stroke-width="1.2"/>
+            </svg>
+            <div class="olfactory-core-label">
+                <span id="olfactory-core-sub">First Impression</span>
+                <strong id="olfactory-core-title">Top Notes</strong>
+            </div>
+        </div>
+
+        <div class="olfactory-copy reveal-item">
+            <span class="eyebrow" style="color: var(--color-sand);">The Fragrance Experience</span>
+            <h2>How a Scent Evolves on Skin</h2>
+            <p>A fine perfume unfolds in three deliberate acts. Explore the live notes across each tier in our collection.</p>
+
+            {% set citrus_spicy = notes | selectattr('note_category', 'in', ['citrus', 'spicy', 'aquatic']) | list %}
+            {% set floral_notes = notes | selectattr('note_category', 'in', ['floral', 'aromatic']) | list %}
+            {% set woody_base = notes | selectattr('note_category', 'in', ['woody', 'oriental', 'gourmand', 'musk']) | list %}
+
+            <div class="olfactory-tabs" role="tablist" aria-label="Fragrance note layers">
+                <button type="button" class="olfactory-tab active" role="tab" aria-selected="true"
+                        data-tier="top" data-title="Top Notes" data-sub="First Impression"
+                        data-notes="{{ (citrus_spicy if citrus_spicy else notes[:4]) | tojson | forceescape }}">
+                    <div>
+                        <span>01 &middot; Opening</span>
+                        <strong>Top Notes</strong>
+                    </div>
+                    <small>The immediate brightness on spray</small>
+                </button>
+                <button type="button" class="olfactory-tab" role="tab" aria-selected="false"
+                        data-tier="heart" data-title="Heart Notes" data-sub="The Core Character"
+                        data-notes="{{ (floral_notes if floral_notes else notes[4:8]) | tojson | forceescape }}">
+                    <div>
+                        <span>02 &middot; Evolution</span>
+                        <strong>Heart Notes</strong>
+                    </div>
+                    <small>The signature character after 20 minutes</small>
+                </button>
+                <button type="button" class="olfactory-tab" role="tab" aria-selected="false"
+                        data-tier="base" data-title="Base Notes" data-sub="Lasting Dry-Down"
+                        data-notes="{{ (woody_base if woody_base else notes[8:12]) | tojson | forceescape }}">
+                    <div>
+                        <span>03 &middot; Memory</span>
+                        <strong>Base Notes</strong>
+                    </div>
+                    <small>The warm trace that lingers for hours</small>
+                </button>
+            </div>
+
+            <div id="olfactory-notes-tray" class="olfactory-notes-tray">
+                {% for n in (citrus_spicy if citrus_spicy else notes[:4]) %}
+                    <a href="{{ url_for('store.shop', note=n.slug) }}" class="olfactory-note-link">{{ n.name }}</a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 7: SIGNATURE PRODUCT STORY (#F3EFE8) -->
+{% if perfume_of_month %}
+<section class="spotlight-stage container">
+    <div class="spotlight-card reveal-item">
+        <div class="spotlight-media">
+            <img src="{{ perfume_of_month.image_url or url_for('static', filename='images/placeholder-bottle.svg') }}" alt="{{ perfume_of_month.name }}" loading="lazy">
+        </div>
+        <div>
+            <span class="eyebrow">Signature Product Story</span>
+            <h2 style="font-size: clamp(2.3rem, 4.2vw, 3.6rem); margin-bottom: 0.8rem;">{{ perfume_of_month.name }}</h2>
+            <p style="margin-bottom: 1rem;">{{ perfume_of_month.fragrance_story or perfume_of_month.description }}</p>
+
+            {% set potm_notes = (perfume_of_month.notes_by_layer.top + perfume_of_month.notes_by_layer.heart + perfume_of_month.notes_by_layer.base) %}
+            {% if potm_notes %}
+            <div class="spotlight-notes-row">
+                {% for n in potm_notes[:6] %}
+                    <span>{{ n.name }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="spotlight-meta">
+                <span>{{ perfume_of_month.fragrance_family }}</span>
+                <span>{{ perfume_of_month.concentration }}</span>
+                <strong>From {{ perfume_of_month.min_price | inr }}</strong>
+            </div>
+            <a href="{{ url_for('store.product_detail', slug=perfume_of_month.slug) }}" class="btn-primary magnetic-btn">
+                Explore {{ perfume_of_month.name }}
+            </a>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- SECTION 8: DISCOVERY AND GIFTING (#D7C8B5 WARM SAND) -->
+{% if discovery_sets %}
+<section class="sand-section" style="padding-top: 4rem;">
+    <div class="container discovery-callout reveal-item">
+        <div>
+            <span class="eyebrow">Discovery &amp; Gifting</span>
+            <h2>Experience Every Note Before Committing</h2>
+            <p>Begin with a curated AUTOFRAG Discovery Set to live with each fragrance across morning light and evening air before choosing your full-size flacon.</p>
+            <div class="hero-cta-row" style="margin-top: 1.5rem;">
+                <a href="{{ url_for('store.shop', category='discovery-sets') }}" class="btn-primary magnetic-btn">Explore Discovery Sets</a>
+                <a href="{{ url_for('store.fragrance_finder') }}" class="btn-secondary">Take Scent Quiz</a>
+            </div>
+        </div>
+        <div class="discovery-steps">
+            <div class="discovery-step"><strong>01. Sample at Home</strong> — Test across real weather and skin chemistry.</div>
+            <div class="discovery-step"><strong>02. Gift Without Guessing</strong> — Thoughtful presentation sets.</div>
+            <div class="discovery-step"><strong>03. Select Your Flacon</strong> — Step up to your signature size.</div>
+        </div>
+    </div>
+
+    <div class="product-grid">
+        {% for p in discovery_sets %}
+            <div class="reveal-item" style="--reveal-delay: {{ loop.index0 * 80 }}ms">
+                {% include 'partials/_product_card.html' %}
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- SECTION 9: CUSTOMER EXPERIENCE (REAL DATABASE REVIEWS ONLY) -->
+{% if review_highlights %}
+<section class="home-section container" style="padding: 4.5rem 0;">
+    <div class="section-header-editorial reveal-item" style="padding-top: 0;">
+        <div>
+            <span class="eyebrow">Customer Experience</span>
+            <h2>Verified Impressions</h2>
+        </div>
+    </div>
+    <div class="reviews-grid">
+        {% for rev in review_highlights %}
+        <article class="review-card reveal-item" style="--reveal-delay: {{ loop.index0 * 90 }}ms">
+            <div class="review-header">
+                <strong>{{ rev.profiles.full_name if rev.profiles and rev.profiles.full_name else 'Verified Customer' }}</strong>
+                <span>&#9733; {{ rev.rating }}/5</span>
+            </div>
+            {% if rev.is_verified_purchase %}<span class="verified-badge">Verified Purchase</span>{% endif %}
+            {% if rev.title %}<h4>{{ rev.title }}</h4>{% endif %}
+            <p>{{ rev.body }}</p>
+            {% if rev.products %}
+                <a href="{{ url_for('store.product_detail', slug=rev.products.slug) }}" class="editorial-link" style="margin-top:0.8rem">{{ rev.products.name }}</a>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- SECTION 10: BRAND STORY & PRIVATE DISPATCH (#171715 RICH CHARCOAL) -->
+{% set story = site_settings.get('brand_story', {}) %}
+<section class="dark-story-section">
+    <div class="container atelier-story-grid">
+        <div class="atelier-emblem-box reveal-item">
+            <svg class="atelier-emblem-svg" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+                <circle cx="120" cy="120" r="96" stroke="#A65F3D" stroke-width="1.2"/>
+                <rect x="85" y="78" width="70" height="98" rx="6" stroke="#F3EFE8" stroke-width="1.3"/>
+                <rect x="102" y="54" width="36" height="24" rx="2" stroke="#F3EFE8" stroke-width="1.3"/>
+                <path d="M98 122 C110 110, 130 134, 142 122" stroke="#D7C8B5" stroke-width="1.3"/>
+            </svg>
+        </div>
+        <div class="reveal-item">
+            <span class="eyebrow" style="color: var(--color-sand);">Brand Story</span>
+            <h2>{{ story.get('headline', 'Composed With Restraint, Worn With Intention') }}</h2>
+            <p>{{ story.get('summary', 'AUTOFRAG is an independent Indian fragrance house dedicated to expressive compositions, transparent note pyramids, and quiet luxury.') }}</p>
+            <div class="hero-cta-row">
+                <a href="{{ url_for('content.story_page') }}" class="btn-secondary">Read Our Story</a>
+                <a href="{{ url_for('content.about_page') }}" class="editorial-link">About AUTOFRAG &rarr;</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="newsletter reveal-item">
+    <span class="eyebrow">Private Dispatch</span>
+    <h2>Receive Atelier Releases</h2>
+    <p>Early access to small-batch launches, discovery editions, and fragrance notes essays.</p>
+    <form data-newsletter-form data-source="homepage">
+        <label for="home-newsletter-email" class="sr-only">Email address</label>
+        <input id="home-newsletter-email" type="email" name="email" placeholder="Enter your email address" required>
+        <button type="submit" class="btn-primary">Subscribe</button>
+    </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/landing_motion.js') }}"></script>
+{% endblock %}

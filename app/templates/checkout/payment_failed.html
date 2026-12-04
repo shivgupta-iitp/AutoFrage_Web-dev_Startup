@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Payment Incomplete — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="container page-narrow">
+    <div class="card-panel confirmation-card">
+        <span class="eyebrow">Payment Status</span>
+        <h1>Payment Was Not Completed</h1>
+        <p>{{ reason }}</p>
+        {% if order_number %}<p class="muted-note">Reference Order: {{ order_number }}</p>{% endif %}
+        <div class="hero-actions">
+            <a href="{{ url_for('checkout.checkout_page') }}" class="btn-primary">Return to Checkout</a>
+            <a href="{{ url_for('content.contact_page') }}" class="btn-secondary">Contact Support</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

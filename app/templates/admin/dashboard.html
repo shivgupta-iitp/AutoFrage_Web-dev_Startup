@@ -1,0 +1,623 @@
+{% extends "base.html" %}
+{% block title %}Admin Console — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="shop-header admin-header">
+    <span class="eyebrow">AUTOFRAG Operations</span>
+    <h1>Admin Dashboard</h1>
+    <div style="display:flex; justify-content:center; align-items:center; gap:0.5rem; flex-wrap:wrap; font-size:0.95rem;">
+        <span>Signed in as {{ current_user.email }}</span>
+        <span aria-hidden="true">&middot;</span>
+        <form method="POST" action="{{ url_for('admin.admin_logout') }}" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="link-btn">Sign Out</button></form>
+    </div>
+    <div class="admin-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="overview">Overview</button>
+        <button type="button" class="tab-btn" data-tab="products">Products &amp; Inventory</button>
+        <button type="button" class="tab-btn" data-tab="orders">Orders</button>
+        <button type="button" class="tab-btn" data-tab="coupons">Coupons</button>
+        <button type="button" class="tab-btn" data-tab="reviews">Reviews</button>
+        <button type="button" class="tab-btn" data-tab="customers">Customers</button>
+        <button type="button" class="tab-btn" data-tab="cms">CMS &amp; Settings</button>
+    </div>
+</section>
+
+<section class="container admin-wrap">
+    <!-- OVERVIEW -->
+    <div class="admin-panel active" data-panel="overview">
+        <div class="kpi-grid">
+            <div class="kpi-card"><span>Paid Revenue</span><strong>{{ metrics.total_revenue | inr }}</strong></div>
+            <div class="kpi-card"><span>Total Orders</span><strong>{{ metrics.total_orders }}</strong></div>
+            <div class="kpi-card"><span>Avg Order Value</span><strong>{{ metrics.average_order_value | inr }}</strong></div>
+            <div class="kpi-card"><span>Pending / Active</span><strong>{{ metrics.pending_orders }}</strong></div>
+            <div class="kpi-card"><span>Delivered</span><strong>{{ metrics.delivered_orders }}</strong></div>
+            <div class="kpi-card"><span>Cancelled</span><strong>{{ metrics.cancelled_orders }}</strong></div>
+            <div class="kpi-card"><span>Products</span><strong>{{ metrics.total_products }}</strong></div>
+            <div class="kpi-card"><span>Customers</span><strong>{{ metrics.total_customers }}</strong></div>
+        </div>
+
+        {% if metrics.low_stock_products %}
+        <div class="card-panel">
+            <h3>Low-Stock Alerts</h3>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Product</th><th>SKU</th><th>Size</th><th>Available</th></tr></thead>
+                    <tbody>
+                        {% for item in metrics.low_stock_products %}
+                        <tr><td>{{ item.product_name }}</td><td>{{ item.sku }}</td><td>{{ item.size_label }}</td><td><strong>{{ item.available_quantity }}</strong></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- PRODUCTS & INVENTORY -->
+    <div class="admin-panel" data-panel="products">
+        <form id="admin-create-product-form" class="card-panel">
+            <h3>Add New Fragrance</h3>
+            <div class="form-row">
+                <label>Name<input type="text" name="name" required></label>
+                <label>Fragrance Family<input type="text" name="fragrance_family" placeholder="Oriental / Woody / Citrus" required></label>
+                <label>Gender
+                    <select name="gender"><option value="unisex">Unisex</option><option value="women">Women</option><option value="men">Men</option></select>
+                </label>
+                <label>Concentration<input type="text" name="concentration" value="Eau de Parfum"></label>
+            </div>
+            <div class="form-row">
+                <label>Category
+                    <select name="category_id">
+                        <option value="">None</option>
+                        {% for cat in categories %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label>Collection
+                    <select name="collection_id">
+                        <option value="">None</option>
+                        {% for col in collections %}<option value="{{ col.id }}">{{ col.name }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label>Base Price (₹)<input type="number" name="base_price" step="0.01" min="0" required></label>
+                <label>Compare-At (₹)<input type="number" name="compare_at_price" step="0.01" min="0"></label>
+            </div>
+            <div class="form-row">
+                <label>Default Size (ml)<input type="number" name="size_ml" value="50" min="1" required></label>
+                <label>SKU<input type="text" name="sku" placeholder="AF-NEW-50"></label>
+                <label>Initial Stock<input type="number" name="stock_quantity" value="25" min="0" required></label>
+                <label>Intensity
+                    <select name="intensity"><option value="subtle">Subtle</option><option value="moderate" selected>Moderate</option><option value="bold">Bold</option></select>
+                </label>
+            </div>
+            <label>Short Description<input type="text" name="short_description"></label>
+            <label>Full Description<textarea name="description" rows="2"></textarea></label>
+            <div class="admin-check-row">
+                <label class="checkbox-inline"><input type="checkbox" name="is_published" value="1"> Publish immediately</label>
+                <label class="checkbox-inline"><input type="checkbox" name="is_featured" value="1"> Featured</label>
+                <label class="checkbox-inline"><input type="checkbox" name="is_best_seller" value="1"> Best Seller</label>
+                <label class="checkbox-inline"><input type="checkbox" name="is_new_arrival" value="1"> New Arrival</label>
+            </div>
+            <button type="submit" class="btn-primary">Create Product</button>
+        </form>
+
+        <div class="card-panel">
+            <h3>Catalogue, Variants &amp; Gallery</h3>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Fragrance</th><th>Status</th><th>Variants &amp; Stock</th><th>Images</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        {% for p in products %}
+                        {% set prod_payload = {
+                            'id': p.get('id', ''),
+                            'name': p.get('name', ''),
+                            'subtitle': p.get('subtitle') or '',
+                            'short_description': p.get('short_description') or '',
+                            'description': p.get('description') or '',
+                            'fragrance_story': p.get('fragrance_story') or '',
+                            'how_it_smells': p.get('how_it_smells') or '',
+                            'who_might_enjoy': p.get('who_might_enjoy') or '',
+                            'how_to_apply': p.get('how_to_apply') or '',
+                            'ingredients_warnings': p.get('ingredients_warnings') or '',
+                            'fragrance_family': p.get('fragrance_family') or '',
+                            'scent_profile': p.get('scent_profile') or '',
+                            'concentration': p.get('concentration') or 'Eau de Parfum',
+                            'gender': p.get('gender') or 'unisex',
+                            'intensity': p.get('intensity') or 'moderate',
+                            'longevity': p.get('longevity') or '',
+                            'projection': p.get('projection') or '',
+                            'base_price': p.get('base_price', 0),
+                            'compare_at_price': p.get('compare_at_price'),
+                            'category_id': p.get('category_id') or '',
+                            'collection_id': p.get('collection_id') or '',
+                            'is_published': true if p.get('is_published') else false,
+                            'is_featured': true if p.get('is_featured') else false,
+                            'is_best_seller': true if p.get('is_best_seller') else false,
+                            'is_new_arrival': true if p.get('is_new_arrival') else false,
+                            'is_perfume_of_month': true if p.get('is_perfume_of_month') else false,
+                            'note_ids_by_layer': p.get('note_ids_by_layer') or {'top': [], 'heart': [], 'base': []}
+                        } %}
+                        <tr>
+                            <td>
+                                <strong>{{ p.name }}</strong><br>
+                                <small>{{ p.slug }} &middot; {{ p.fragrance_family }}</small>
+                            </td>
+                            <td>
+                                <span>{{ 'Published' if p.is_published else 'Draft' }}</span>
+                                {% if p.is_featured %}<br><small>Featured</small>{% endif %}
+                                {% if p.is_best_seller %}<br><small>Best Seller</small>{% endif %}
+                            </td>
+                            <td>
+                                {% for v in p.product_variants or [] %}
+                                    {% set inv = v.inventory if v.inventory is mapping else (v.inventory[0] if v.inventory else {}) %}
+                                    <div class="inv-inline-row">
+                                        <span>{{ v.size_label }} ({{ v.sku }})</span>
+                                        <input type="number" class="inv-input" value="{{ v.price }}" step="0.01" min="0" data-variant-price="{{ v.id }}" title="Variant Price">
+                                        <button type="button" class="btn-secondary xs" data-save-variant="{{ v.id }}">₹ Save</button>
+                                        <input type="number" class="inv-input" value="{{ inv.get('stock_quantity', 0) }}" min="0" data-stock-input="{{ v.id }}" title="Stock Qty">
+                                        <button type="button" class="btn-secondary xs" data-save-stock="{{ v.id }}">Stock</button>
+                                    </div>
+                                {% endfor %}
+                                <button type="button" class="link-btn" data-open-add-variant="{{ p.id }}" data-product-name="{{ p.name }}">+ Add Variant</button>
+                            </td>
+                            <td>
+                                {% if p.gallery_images %}
+                                <div class="admin-thumb-strip">
+                                    {% for img in p.gallery_images %}
+                                    <div class="admin-thumb-item">
+                                        <img src="{{ img.image_url }}" alt="" class="admin-mini-thumb">
+                                        <div>
+                                            {% if not img.is_primary %}
+                                            <button type="button" class="link-btn" data-set-primary-img="{{ img.id }}">Primary</button>
+                                            {% else %}
+                                            <small>Primary</small>
+                                            {% endif %}
+                                            <button type="button" class="link-btn" data-del-img="{{ img.id }}">Del</button>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                                <form class="inline-upload-form" data-upload-product="{{ p.id }}">
+                                    <input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/avif" required>
+                                    <label class="checkbox-inline"><input type="checkbox" name="is_primary" value="1" checked> Primary</label>
+                                    <button type="submit" class="btn-secondary xs">Upload</button>
+                                </form>
+                            </td>
+                            <td>
+                                <div class="admin-action-stack">
+                                    <button type="button" class="btn-secondary xs" data-edit-product="{{ prod_payload | tojson | forceescape }}">Edit Details</button>
+                                    <button type="button" class="btn-secondary xs" data-edit-notes="{{ prod_payload | tojson | forceescape }}">Notes</button>
+                                    <button type="button" class="btn-secondary xs" data-toggle-publish="{{ p.id }}" data-next="{{ 'false' if p.is_published else 'true' }}">
+                                        {{ 'Unpublish' if p.is_published else 'Publish' }}
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ORDERS -->
+    <div class="admin-panel" data-panel="orders">
+        <div class="card-panel">
+            <div class="admin-toolbar">
+                <h3>Orders</h3>
+                <div class="admin-filter-row">
+                    <input type="search" id="admin-order-search" placeholder="Search order #, name, email, phone" aria-label="Search orders">
+                    <select id="admin-order-status-filter" aria-label="Filter orders by status">
+                        <option value="">All Statuses</option>
+                        {% for st in ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'refunded'] %}
+                        <option value="{{ st }}">{{ st|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Order #</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status &amp; Tracking</th><th>Action</th></tr></thead>
+                    <tbody id="admin-orders-tbody">
+                        {% for o in orders %}
+                        <tr>
+                            <td><strong>{{ o.order_number }}</strong><br><small>{{ (o.created_at or '')[:10] }}</small></td>
+                            <td>{{ o.customer_name }}<br><small>{{ o.guest_email }}{% if o.customer_phone %} &middot; {{ o.customer_phone }}{% endif %}</small></td>
+                            <td>{{ o.grand_total | inr }}</td>
+                            <td>{{ o.payment_method|upper }}<br><small>{{ o.payment_status }}</small></td>
+                            <td>
+                                <select data-order-status="{{ o.id }}">
+                                    {% for st in ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'refunded'] %}
+                                    <option value="{{ st }}" {% if o.status == st %}selected{% endif %}>{{ st|title }}</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="text" placeholder="Courier" value="{{ o.courier_name or '' }}" data-order-courier="{{ o.id }}" class="xs-input">
+                                <input type="text" placeholder="Tracking #" value="{{ o.tracking_number or '' }}" data-order-tracking="{{ o.id }}" class="xs-input">
+                            </td>
+                            <td>
+                                <div class="admin-action-stack">
+                                    <button type="button" class="btn-primary xs" data-save-order="{{ o.id }}">Update</button>
+                                    <button type="button" class="btn-secondary xs" data-view-order="{{ o | tojson | forceescape }}">Details</button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- COUPONS -->
+    <div class="admin-panel" data-panel="coupons">
+        <form id="admin-coupon-form" class="card-panel">
+            <h3>Create / Update Coupon</h3>
+            <div class="form-row">
+                <label>Code<input type="text" name="code" placeholder="ATELIER15" required></label>
+                <label>Description<input type="text" name="description" placeholder="15% off Atelier orders"></label>
+                <label>Type
+                    <select name="discount_type"><option value="percentage">Percentage (%)</option><option value="fixed">Fixed (₹)</option></select>
+                </label>
+                <label>Value<input type="number" name="discount_value" step="0.01" min="1" required></label>
+            </div>
+            <div class="form-row">
+                <label>Min Order (₹)<input type="number" name="min_purchase_amount" value="0" min="0"></label>
+                <label>Max Discount (₹)<input type="number" name="max_discount_amount" min="0"></label>
+                <label>Max Redemptions<input type="number" name="max_redemptions" min="1" placeholder="Unlimited"></label>
+                <label>Per-Customer Limit<input type="number" name="per_customer_limit" value="1" min="1"></label>
+                <label>Expires At<input type="datetime-local" name="expires_at"></label>
+            </div>
+            <button type="submit" class="btn-primary">Save Coupon</button>
+        </form>
+        <div class="card-panel">
+            <h3>Existing Coupons</h3>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Code</th><th>Discount</th><th>Min Spend</th><th>Redemptions</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for c in coupons %}
+                        <tr>
+                            <td><strong>{{ c.code }}</strong>{% if c.description %}<br><small>{{ c.description }}</small>{% endif %}</td>
+                            <td>{{ c.discount_value }}{{ '%' if c.discount_type == 'percentage' else ' INR' }}</td>
+                            <td>{{ c.min_purchase_amount | inr }}</td>
+                            <td>{{ c.redemption_count }} / {{ c.max_redemptions or '∞' }}</td>
+                            <td>{{ (c.expires_at or '—')[:10] }}</td>
+                            <td>{{ 'Active' if c.is_active else 'Disabled' }}</td>
+                            <td>
+                                <button type="button" class="btn-secondary xs" data-toggle-coupon="{{ c.id }}" data-next="{{ 'false' if c.is_active else 'true' }}">
+                                    {{ 'Disable' if c.is_active else 'Enable' }}
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- REVIEWS -->
+    <div class="admin-panel" data-panel="reviews">
+        <div class="card-panel">
+            <h3>Review Moderation</h3>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Product</th><th>Author</th><th>Rating</th><th>Review</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for r in reviews %}
+                        <tr>
+                            <td>{{ r.products.name if r.products else '' }}</td>
+                            <td>{{ r.profiles.full_name if r.profiles else '' }}<br>{% if r.is_verified_purchase %}<small>Verified</small>{% endif %}</td>
+                            <td>{{ r.rating }}/5</td>
+                            <td><strong>{{ r.title }}</strong><br>{{ r.body }}</td>
+                            <td>{{ r.status }}</td>
+                            <td>
+                                <button type="button" class="btn-primary xs" data-mod-review="{{ r.id }}" data-status="approved">Approve</button>
+                                <button type="button" class="btn-secondary xs" data-mod-review="{{ r.id }}" data-status="rejected">Reject</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- CUSTOMERS -->
+    <div class="admin-panel" data-panel="customers">
+        <div class="card-panel">
+            <h3>Registered Customers</h3>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Total Spent</th><th>Joined</th></tr></thead>
+                    <tbody>
+                        {% for cust in customers %}
+                        <tr>
+                            <td>{{ cust.full_name or '—' }}</td>
+                            <td>{{ cust.email }}</td>
+                            <td>{{ cust.phone or '—' }}</td>
+                            <td>{{ cust.order_count or 0 }}</td>
+                            <td>{{ (cust.total_spent or 0) | inr }}</td>
+                            <td>{{ (cust.created_at or '')[:10] }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- CMS & SETTINGS -->
+    <div class="admin-panel" data-panel="cms">
+        {% set ann = settings_map.get('announcement_bar', {}) %}
+        <form id="admin-announcement-form" class="card-panel">
+            <h3>Announcement Bar</h3>
+            <label>Text<input type="text" name="text" value="{{ ann.get('text', '') }}" required></label>
+            <div class="form-row">
+                <label>Highlight CTA<input type="text" name="highlight" value="{{ ann.get('highlight', '') }}"></label>
+                <label>Link<input type="text" name="link" value="{{ ann.get('link', '/shop') }}"></label>
+            </div>
+            <label class="checkbox-inline"><input type="checkbox" name="enabled" value="1" {% if ann.get('enabled', True) %}checked{% endif %}> Enabled</label>
+            <button type="submit" class="btn-primary">Save Announcement</button>
+        </form>
+
+        <!-- Homepage Banners -->
+        <div class="card-panel">
+            <h3>Homepage Banners</h3>
+            <form id="admin-banner-form" class="admin-subform">
+                <div class="form-row">
+                    <label>Placement
+                        <select name="placement">
+                            <option value="hero">Hero</option>
+                            <option value="promo">Promo</option>
+                            <option value="editorial">Editorial</option>
+                            <option value="discovery">Discovery</option>
+                        </select>
+                    </label>
+                    <label>Eyebrow<input type="text" name="eyebrow" placeholder="AUTOFRAG ATELIER INDIA"></label>
+                    <label>Title<input type="text" name="title" required></label>
+                    <label>Sort Order<input type="number" name="sort_order" value="0"></label>
+                </div>
+                <label>Subtitle<input type="text" name="subtitle"></label>
+                <div class="form-row">
+                    <label>Primary CTA Label<input type="text" name="cta_label" placeholder="Shop Now"></label>
+                    <label>Primary CTA URL<input type="text" name="cta_url" value="/shop"></label>
+                    <label>Image URL<input type="text" name="image_url" value="/static/images/hero-placeholder.svg"></label>
+                </div>
+                <button type="submit" class="btn-secondary">Add Banner</button>
+            </form>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Placement</th><th>Title</th><th>CTA</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for b in banners %}
+                        <tr>
+                            <td>{{ b.placement }}</td>
+                            <td><strong>{{ b.title }}</strong><br><small>{{ b.subtitle }}</small></td>
+                            <td>{{ b.cta_label }} &rarr; {{ b.cta_url }}</td>
+                            <td>{{ 'Active' if b.is_active else 'Inactive' }}</td>
+                            <td>
+                                <button type="button" class="btn-secondary xs" data-toggle-banner="{{ b.id }}" data-next="{{ 'false' if b.is_active else 'true' }}">{{ 'Deactivate' if b.is_active else 'Activate' }}</button>
+                                <button type="button" class="link-btn" data-delete-banner="{{ b.id }}">Delete</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Commerce Rules -->
+        {% set rules = settings_map.get('commerce_rules', {}) %}
+        <form id="admin-commerce-form" class="card-panel">
+            <h3>Commerce, Tax, Shipping &amp; COD Rules</h3>
+            <div class="form-row">
+                <label>GST Rate (e.g. 0.18)<input type="number" name="gst_rate" step="0.01" min="0" max="1" value="{{ rules.get('gst_rate', 0.18) }}" required></label>
+                <label>Shipping Fee (₹)<input type="number" name="shipping_fee" step="1" min="0" value="{{ rules.get('shipping_fee', 99) }}" required></label>
+                <label>Free Shipping Above (₹)<input type="number" name="free_shipping_threshold" step="1" min="0" value="{{ rules.get('free_shipping_threshold', 1999) }}" required></label>
+                <label>Max COD Amount (₹)<input type="number" name="cod_max_amount" step="1" min="0" value="{{ rules.get('cod_max_amount', 5000) }}"></label>
+            </div>
+            <label>Estimated Delivery Notice<input type="text" name="estimated_delivery_days" value="{{ rules.get('estimated_delivery_days', '') }}"></label>
+            <div class="admin-check-row">
+                <label class="checkbox-inline"><input type="checkbox" name="gst_inclusive" value="1" {% if rules.get('gst_inclusive', True) %}checked{% endif %}> Prices Inclusive of GST</label>
+                <label class="checkbox-inline"><input type="checkbox" name="cod_enabled" value="1" {% if rules.get('cod_enabled', False) %}checked{% endif %}> Enable Cash on Delivery</label>
+            </div>
+            <button type="submit" class="btn-primary">Save Commerce Rules</button>
+        </form>
+
+        <!-- Grievance Officer -->
+        {% set griev = settings_map.get('grievance_officer', {}) %}
+        <form id="admin-grievance-form" class="card-panel">
+            <h3>Legal Entity &amp; Grievance Officer</h3>
+            <div class="form-row">
+                <label>Company Legal Name<input type="text" name="company_legal_name" value="{{ griev.get('company_legal_name', '') }}" required></label>
+                <label>Grievance Officer Name<input type="text" name="officer_name" value="{{ griev.get('officer_name', '') }}" required></label>
+            </div>
+            <div class="form-row">
+                <label>Support / Grievance Email<input type="email" name="email" value="{{ griev.get('email', '') }}" required></label>
+                <label>Phone<input type="text" name="phone" value="{{ griev.get('phone', '') }}" required></label>
+            </div>
+            <label>Registered Address<input type="text" name="address" value="{{ griev.get('address', '') }}" required></label>
+            <label>Response SLA<input type="text" name="response_sla" value="{{ griev.get('response_sla', '') }}"></label>
+            <button type="submit" class="btn-primary">Save Grievance Details</button>
+        </form>
+
+        <!-- Policy Overrides -->
+        {% set pols = settings_map.get('policies', {}) %}
+        <form id="admin-policies-form" class="card-panel">
+            <h3>Policy Page Content Overrides</h3>
+            <p class="muted-note">Leave any field blank to use the built-in default policy text.</p>
+            <label>Shipping Policy<textarea name="shipping" rows="2">{{ pols.get('shipping', '') }}</textarea></label>
+            <label>Return &amp; Refund Policy<textarea name="returns" rows="2">{{ pols.get('returns', '') }}</textarea></label>
+            <label>Cancellation Policy<textarea name="cancellation" rows="2">{{ pols.get('cancellation', '') }}</textarea></label>
+            <label>Privacy Policy<textarea name="privacy" rows="2">{{ pols.get('privacy', '') }}</textarea></label>
+            <label>Terms &amp; Conditions<textarea name="terms" rows="2">{{ pols.get('terms', '') }}</textarea></label>
+            <label>Grievance Redressal<textarea name="grievance" rows="2">{{ pols.get('grievance', '') }}</textarea></label>
+            <button type="submit" class="btn-primary">Save Policy Content</button>
+        </form>
+
+        <!-- FAQs -->
+        <form id="admin-faqs-form" class="card-panel">
+            <h3>Frequently Asked Questions</h3>
+            <p class="muted-note">One FAQ per block in JSON format: <code>[{"q": "...", "a": "..."}]</code></p>
+            <textarea name="faqs_json" rows="6">{{ settings_map.get('faqs', []) | tojson(indent=2) }}</textarea>
+            <button type="submit" class="btn-primary">Save FAQs</button>
+        </form>
+
+        <!-- Customer Messages & Grievances -->
+        <div class="card-panel">
+            <h3>Customer Messages &amp; Grievances</h3>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>From</th><th>Category</th><th>Subject &amp; Message</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for m in messages %}
+                        <tr>
+                            <td>{{ m.name }}<br><small>{{ m.email }}{% if m.phone %} &middot; {{ m.phone }}{% endif %}</small></td>
+                            <td>{{ m.category }}</td>
+                            <td><strong>{{ m.subject }}</strong><br>{{ m.message }}</td>
+                            <td>
+                                <select data-msg-status="{{ m.id }}">
+                                    {% for mst in ['open', 'in_progress', 'resolved', 'closed'] %}
+                                    <option value="{{ mst }}" {% if m.status == mst %}selected{% endif %}>{{ mst|replace('_', ' ')|title }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td><button type="button" class="btn-secondary xs" data-save-msg="{{ m.id }}">Save</button></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Admin Modal: Edit Product -->
+<div id="admin-product-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Edit Product">
+    <div class="modal-card admin-modal-card">
+        <div class="modal-header">
+            <h3>Edit Fragrance Details</h3>
+            <button type="button" class="drawer-close" data-close-drawer aria-label="Close">&times;</button>
+        </div>
+        <form id="admin-edit-product-form">
+            <input type="hidden" name="product_id">
+            <div class="form-row">
+                <label>Name<input type="text" name="name" required></label>
+                <label>Subtitle<input type="text" name="subtitle"></label>
+                <label>Fragrance Family<input type="text" name="fragrance_family"></label>
+            </div>
+            <div class="form-row">
+                <label>Scent Profile<input type="text" name="scent_profile"></label>
+                <label>Concentration<input type="text" name="concentration"></label>
+                <label>Gender
+                    <select name="gender"><option value="unisex">Unisex</option><option value="women">Women</option><option value="men">Men</option></select>
+                </label>
+                <label>Intensity
+                    <select name="intensity"><option value="subtle">Subtle</option><option value="moderate">Moderate</option><option value="bold">Bold</option></select>
+                </label>
+            </div>
+            <div class="form-row">
+                <label>Category
+                    <select name="category_id">
+                        <option value="">None</option>
+                        {% for cat in categories %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label>Collection
+                    <select name="collection_id">
+                        <option value="">None</option>
+                        {% for col in collections %}<option value="{{ col.id }}">{{ col.name }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label>Base Price (₹)<input type="number" name="base_price" step="0.01" min="0" required></label>
+                <label>Compare-At (₹)<input type="number" name="compare_at_price" step="0.01" min="0"></label>
+            </div>
+            <div class="form-row">
+                <label>Longevity<input type="text" name="longevity"></label>
+                <label>Projection<input type="text" name="projection"></label>
+            </div>
+            <label>Short Description<input type="text" name="short_description"></label>
+            <label>Full Description<textarea name="description" rows="2"></textarea></label>
+            <label>Fragrance Story<textarea name="fragrance_story" rows="2"></textarea></label>
+            <label>How It Smells<textarea name="how_it_smells" rows="2"></textarea></label>
+            <div class="form-row">
+                <label>Who Might Enjoy It<textarea name="who_might_enjoy" rows="2"></textarea></label>
+                <label>How to Apply<textarea name="how_to_apply" rows="2"></textarea></label>
+            </div>
+            <label>Ingredients &amp; Safety Warnings<textarea name="ingredients_warnings" rows="2"></textarea></label>
+            <div class="admin-check-row">
+                <label class="checkbox-inline"><input type="checkbox" name="is_published" value="1"> Published</label>
+                <label class="checkbox-inline"><input type="checkbox" name="is_featured" value="1"> Featured</label>
+                <label class="checkbox-inline"><input type="checkbox" name="is_best_seller" value="1"> Best Seller</label>
+                <label class="checkbox-inline"><input type="checkbox" name="is_new_arrival" value="1"> New Arrival</label>
+                <label class="checkbox-inline"><input type="checkbox" name="is_perfume_of_month" value="1"> Perfume of the Month</label>
+            </div>
+            <div class="admin-modal-actions">
+                <button type="submit" class="btn-primary">Save Changes</button>
+                <button type="button" id="admin-archive-product-btn" class="btn-secondary">Archive Product</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Admin Modal: Add Variant -->
+<div id="admin-variant-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Add Variant">
+    <div class="modal-card admin-modal-card">
+        <div class="modal-header">
+            <h3 id="admin-variant-modal-title">Add Size Variant</h3>
+            <button type="button" class="drawer-close" data-close-drawer aria-label="Close">&times;</button>
+        </div>
+        <form id="admin-add-variant-form">
+            <input type="hidden" name="product_id">
+            <div class="form-row">
+                <label>Size (ml)<input type="number" name="size_ml" min="1" value="100" required></label>
+                <label>SKU<input type="text" name="sku" placeholder="AF-PROD-100" required></label>
+            </div>
+            <div class="form-row">
+                <label>Selling Price (₹)<input type="number" name="price" step="0.01" min="0" required></label>
+                <label>Compare-At Price (₹)<input type="number" name="compare_at_price" step="0.01" min="0"></label>
+                <label>Initial Stock<input type="number" name="stock_quantity" min="0" value="20" required></label>
+            </div>
+            <button type="submit" class="btn-primary">Create Variant</button>
+        </form>
+    </div>
+</div>
+
+<!-- Admin Modal: Assign Fragrance Notes -->
+<div id="admin-notes-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Assign Fragrance Notes">
+    <div class="modal-card admin-modal-card">
+        <div class="modal-header">
+            <h3 id="admin-notes-modal-title">Assign Fragrance Notes</h3>
+            <button type="button" class="drawer-close" data-close-drawer aria-label="Close">&times;</button>
+        </div>
+        <form id="admin-notes-form">
+            <input type="hidden" name="product_id">
+            {% for layer_key, layer_label in [('top', 'Top Notes'), ('heart', 'Heart Notes'), ('base', 'Base Notes')] %}
+            <fieldset class="notes-fieldset">
+                <legend>{{ layer_label }}</legend>
+                <div class="notes-check-grid">
+                    {% for n in notes %}
+                    <label class="checkbox-inline"><input type="checkbox" name="{{ layer_key }}" value="{{ n.id }}"> {{ n.name }}</label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            {% endfor %}
+            <button type="submit" class="btn-primary">Save Notes</button>
+        </form>
+    </div>
+</div>
+
+<!-- Admin Modal: Order Detail -->
+<div id="admin-order-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Order Details">
+    <div class="modal-card admin-modal-card">
+        <div class="modal-header">
+            <h3 id="admin-order-modal-title">Order Details</h3>
+            <button type="button" class="drawer-close" data-close-drawer aria-label="Close">&times;</button>
+        </div>
+        <div id="admin-order-modal-body"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Fragrance Finder — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="shop-header">
+    <span class="eyebrow">Olfactory Consultation</span>
+    <h1>Discover Your Signature Scent</h1>
+    <p>Every recommendation is scored transparently against real notes, fragrance families, and pricing stored in our atelier catalogue.</p>
+</section>
+
+<section class="container quiz-container">
+    <form id="fragrance-quiz-form" class="quiz-form-card">
+        <div class="quiz-step">
+            <h3>1. Which fragrance family draws you in?</h3>
+            <div class="quiz-options">
+                {% for fam in ['Oriental', 'Woody', 'Citrus', 'Floral', 'Fresh', 'Gourmand', 'Aquatic'] %}
+                <label class="quiz-chip"><input type="radio" name="family" value="{{ fam }}"><span>{{ fam }}</span></label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="quiz-step">
+            <h3>2. How bold should the presence be?</h3>
+            <div class="quiz-options">
+                <label class="quiz-chip"><input type="radio" name="intensity" value="subtle"><span>Subtle &amp; Skin-Close</span></label>
+                <label class="quiz-chip"><input type="radio" name="intensity" value="moderate" checked><span>Balanced &amp; Versatile</span></label>
+                <label class="quiz-chip"><input type="radio" name="intensity" value="bold"><span>Bold &amp; Statement</span></label>
+            </div>
+        </div>
+
+        <div class="quiz-step">
+            <h3>3. Primary occasion</h3>
+            <div class="quiz-options">
+                <label class="quiz-chip"><input type="radio" name="occasion" value="everyday"><span>Everyday</span></label>
+                <label class="quiz-chip"><input type="radio" name="occasion" value="office"><span>Office</span></label>
+                <label class="quiz-chip"><input type="radio" name="occasion" value="dates"><span>Dates</span></label>
+                <label class="quiz-chip"><input type="radio" name="occasion" value="parties"><span>Evenings &amp; Parties</span></label>
+                <label class="quiz-chip"><input type="radio" name="occasion" value="special occasions"><span>Special Occasions</span></label>
+            </div>
+        </div>
+
+        <div class="quiz-step">
+            <h3>4. Preferred notes (select any)</h3>
+            <div class="quiz-options">
+                {% for n in facets.notes %}
+                <label class="quiz-chip"><input type="checkbox" name="notes" value="{{ n.name }}"><span>{{ n.name }}</span></label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="quiz-step grid-2">
+            <div>
+                <label class="field-label" for="quiz-gender">Collection Preference</label>
+                <select id="quiz-gender" name="gender">
+                    <option value="any">Any Collection</option>
+                    <option value="unisex">Unisex</option>
+                    <option value="women">Women</option>
+                    <option value="men">Men</option>
+                </select>
+            </div>
+            <div>
+                <label class="field-label" for="quiz-budget">Preferred Budget</label>
+                <select id="quiz-budget" name="budget">
+                    <option value="any">Any Budget</option>
+                    <option value="under_2000">Under ₹2,000</option>
+                    <option value="2000_3500">₹2,000 – ₹3,500</option>
+                    <option value="above_3500">₹3,500+</option>
+                </select>
+            </div>
+        </div>
+
+        <button type="submit" class="btn-primary">Reveal My Matches</button>
+    </form>
+
+    <div id="quiz-results" class="quiz-results-host"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/quiz.js') }}"></script>
+{% endblock %}

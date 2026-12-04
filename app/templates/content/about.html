@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}About AUTOFRAG — Fine Perfumery{% endblock %}
+{% block content %}
+<section class="shop-header">
+    <span class="eyebrow">The House</span>
+    <h1>About AUTOFRAG</h1>
+    <p>An independent Indian perfumery house built around expressive compositions, transparent ingredients, and unhurried luxury.</p>
+</section>
+<section class="container page-narrow">
+    <div class="card-panel editorial-prose">
+        <h2>Philosophy</h2>
+        <p>AUTOFRAG composes fragrances designed for India's climate and evening culture—pairing bright citrus openings with structured florals, warm spices, and enduring woods.</p>
+        <h2>Transparent Craft</h2>
+        <p>Every product page publishes the fragrance family, concentration, and top, heart, and base notes so you can understand how a composition evolves on skin before purchasing.</p>
+        <div class="hero-actions">
+            <a href="{{ url_for('store.shop') }}" class="btn-primary">Explore Collection</a>
+            <a href="{{ url_for('store.fragrance_finder') }}" class="btn-secondary">Take the Fragrance Finder</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

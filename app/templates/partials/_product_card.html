@@ -1,0 +1,42 @@
+<article class="product-card">
+    <div class="product-image">
+        {% if p.compare_at_price and p.compare_at_price > p.min_price %}
+            <span class="product-badge sale">Offer</span>
+        {% elif p.is_new_arrival %}
+            <span class="product-badge">New</span>
+        {% elif p.is_best_seller %}
+            <span class="product-badge">Signature</span>
+        {% endif %}
+        <button type="button" class="wishlist-fab" data-wishlist-toggle="{{ p.id }}" aria-label="Save {{ p.name }} to wishlist">&#9825;</button>
+        <a href="{{ url_for('store.product_detail', slug=p.slug) }}">
+            <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy" width="480" height="600">
+        </a>
+    </div>
+    <div class="product-info">
+        <a href="{{ url_for('store.product_detail', slug=p.slug) }}" class="product-card-link">
+            <div class="family">{{ p.fragrance_family or p.concentration }}</div>
+            <h3>{{ p.name }}</h3>
+            {% if p.short_description %}
+                <p class="card-desc">{{ p.short_description }}</p>
+            {% endif %}
+        </a>
+        {% if p.average_rating %}
+            <div class="card-rating">&#9733; {{ p.average_rating }} ({{ p.review_count }})</div>
+        {% endif %}
+        <div class="product-price">
+            {{ p.min_price | inr }}
+            {% if p.compare_at_price and p.compare_at_price > p.min_price %}
+                <span class="compare-inline">{{ p.compare_at_price | inr }}</span>
+            {% endif %}
+        </div>
+        {% if p.available_sizes %}
+            <div class="card-sizes">{% for sz in p.available_sizes %}{{ sz }}{% if not loop.last %} &middot; {% endif %}{% endfor %}</div>
+        {% endif %}
+    </div>
+    <div class="product-card-actions">
+        {% if p.variants and p.in_stock %}
+            <button type="button" class="add-to-cart" data-quick-add="{{ p.variants[0].id }}">Add &middot; {{ p.variants[0].size_label }}</button>
+        {% endif %}
+        <a href="{{ url_for('store.product_detail', slug=p.slug) }}" class="explore-card-link">Explore &rarr;</a>
+    </div>
+</article>

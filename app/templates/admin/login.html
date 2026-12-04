@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Admin Sign In — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="auth-section container">
+    <div class="auth-card">
+        <span class="eyebrow">Store Operations</span>
+        <h1>Admin Sign In</h1>
+        <p>Sign in with your configured store administrator credentials.</p>
+        <form id="admin-login-form" method="post" action="{{ url_for('admin.admin_login_page', next=next_url) }}" data-next="{{ next_url }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            {% if error_message %}
+            <div id="auth-feedback" class="auth-feedback error" role="alert">{{ error_message }}</div>
+            {% else %}
+            <div id="auth-feedback" class="auth-feedback" role="alert" hidden></div>
+            {% endif %}
+            <label>Admin Email
+                <input type="email" name="email" value="{{ prefill_email or '' }}" required autocomplete="username">
+            </label>
+            <label>Admin Password
+                <input type="password" name="password" required autocomplete="current-password">
+            </label>
+            <button type="submit" class="btn-primary full-width">Sign In to Admin</button>
+        </form>
+        <div class="auth-links">
+            <a href="{{ url_for('store.home') }}">&larr; Return to Storefront</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,781 @@
+/* =========================================================================
+   AUTOFRAG — UI.MD Editorial Niche Perfume House Sections & Motion
+   Palette transitions:
+     Charcoal (#171715) -> Ivory (#F3EFE8) -> Sand (#D7C8B5) ->
+     Deep Moss (#3E4438) -> Ivory (#F3EFE8) -> Sand (#D7C8B5) -> Charcoal
+   ========================================================================= */
+
+.scroll-progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--color-amber);
+    transform-origin: left center;
+    transform: scaleX(0);
+    z-index: 2100;
+    pointer-events: none;
+    will-change: transform;
+}
+
+/* SECTION 2: SIGNATURE CAMPAIGN HERO (#171715) */
+.hero-stage {
+    position: relative;
+    isolation: isolate;
+    min-height: clamp(620px, 86vh, 900px);
+    display: grid;
+    align-items: center;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 72% 45%, rgba(166, 95, 61, 0.24), transparent 52%),
+        radial-gradient(circle at 22% 84%, rgba(62, 68, 56, 0.28), transparent 48%),
+        var(--color-charcoal);
+    color: var(--color-ivory);
+    padding: clamp(3.5rem, 6vw, 5rem) clamp(1.2rem, 4vw, 3rem) 4.5rem;
+}
+
+.hero-bg-layer {
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.34;
+    transform: scale(1.04);
+    animation: heroSlowPan 24s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+.hero-mist-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -2;
+    pointer-events: none;
+}
+
+.hero-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(23, 23, 21, 0.88) 0%, rgba(23, 23, 21, 0.56) 52%, rgba(23, 23, 21, 0.32) 100%);
+    pointer-events: none;
+}
+
+.hero-grid {
+    width: 100%;
+    max-width: var(--container-width);
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: center;
+}
+
+.hero-copy {
+    max-width: 680px;
+}
+
+.hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 1.4rem;
+    color: var(--color-sand);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    opacity: 1;
+    animation: editorialRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-kicker-line {
+    display: inline-block;
+    width: 34px;
+    height: 1px;
+    background: var(--color-amber);
+    transform-origin: left center;
+    transform: scaleX(0);
+    animation: lineGrow 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards;
+}
+
+.hero-title {
+    font-family: var(--font-serif);
+    font-size: clamp(3.4rem, 7vw, 6.4rem);
+    font-weight: 400;
+    line-height: 0.95;
+    letter-spacing: -0.025em;
+    color: var(--color-ivory);
+    margin-bottom: 1.4rem;
+    opacity: 1;
+    animation: editorialRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.hero-title em {
+    font-style: italic;
+    color: var(--color-sand);
+}
+
+.hero-lead {
+    max-width: 500px;
+    color: rgba(243, 239, 232, 0.82);
+    font-size: clamp(0.98rem, 1.35vw, 1.1rem);
+    font-weight: 300;
+    line-height: 1.8;
+    margin-bottom: 2.3rem;
+    opacity: 1;
+    animation: editorialRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.hero-cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.2rem;
+    opacity: 1;
+    animation: editorialRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.hero-stage .btn-primary {
+    background: var(--color-ivory);
+    border-color: var(--color-ivory);
+    color: var(--color-ink);
+}
+
+.hero-stage .btn-primary::before {
+    background: var(--color-amber);
+}
+
+.hero-stage .btn-primary:hover {
+    color: var(--color-white);
+    border-color: var(--color-amber);
+}
+
+.hero-visual-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 430px;
+    opacity: 1;
+    animation: heroFlaconReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
+.flacon-parallax {
+    position: relative;
+    width: min(370px, 84vw);
+    aspect-ratio: 4 / 5;
+    display: grid;
+    place-items: center;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+.flacon-aura-svg {
+    position: absolute;
+    inset: -9%;
+    width: 118%;
+    height: 118%;
+    pointer-events: none;
+}
+
+.aura-ring {
+    transform-origin: center;
+    animation: auraPulse 8s ease-in-out infinite;
+}
+
+.aura-ring-2 { animation-delay: -2.6s; }
+.aura-ring-3 { animation-delay: -5.2s; }
+
+.flacon-frame {
+    position: relative;
+    width: 84%;
+    height: 88%;
+    overflow: hidden;
+    box-shadow: 0 36px 80px rgba(0, 0, 0, 0.52);
+}
+
+.flacon-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.flacon-caption {
+    position: absolute;
+    bottom: 14px;
+    left: 14px;
+    background: rgba(23, 23, 21, 0.84);
+    backdrop-filter: blur(8px);
+    padding: 0.5rem 0.9rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-sand);
+}
+
+.hero-scroll-cue {
+    position: absolute;
+    bottom: 1.3rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(243, 239, 232, 0.58);
+    text-decoration: none;
+}
+
+.scroll-line {
+    width: 1px;
+    height: 24px;
+    background: linear-gradient(180deg, var(--color-amber), transparent);
+    animation: scrollCueDrop 2.2s ease-in-out infinite;
+}
+
+/* SECTION 3: EDITORIAL BRAND INTRODUCTION (#F3EFE8) */
+.brand-intro-section {
+    background: var(--color-ivory);
+    padding: clamp(4.5rem, 8vw, 7rem) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.brand-intro-grid {
+    display: grid;
+    grid-template-columns: 0.38fr 0.62fr;
+    gap: clamp(1.5rem, 4vw, 4rem);
+    align-items: start;
+}
+
+.brand-intro-quote {
+    font-family: var(--font-serif);
+    font-size: clamp(2rem, 3.8vw, 3.3rem);
+    line-height: 1.15;
+    color: var(--color-ink);
+    margin-bottom: 1.2rem;
+}
+
+.brand-intro-body {
+    max-width: 580px;
+    font-size: 1rem;
+    color: var(--color-muted);
+    line-height: 1.85;
+}
+
+/* SECTION 4: FEATURED FRAGRANCES (ASYMMETRIC SHOWCASE + GRID) */
+.featured-section {
+    background: var(--color-ivory);
+    padding-bottom: clamp(4rem, 7vw, 6rem);
+}
+
+.section-header-editorial {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    padding-top: var(--section-spacing);
+    margin-bottom: 2.6rem;
+}
+
+.section-header-editorial h2 {
+    font-size: clamp(2.5rem, 4.6vw, 3.9rem);
+}
+
+.editorial-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px solid var(--color-amber);
+    color: var(--color-ink);
+    transition: var(--transition-fast);
+}
+
+.editorial-link:hover {
+    color: var(--color-amber);
+    gap: 0.8rem;
+}
+
+.asymmetric-feature {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    align-items: center;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    padding: clamp(1.5rem, 3.5vw, 2.8rem);
+    margin-bottom: 2.5rem;
+}
+
+.asymmetric-feature-img {
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    background: var(--color-ivory-dark);
+}
+
+.asymmetric-feature-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.asymmetric-feature:hover .asymmetric-feature-img img {
+    transform: scale(1.04);
+}
+
+.asymmetric-feature-copy h3 {
+    font-size: clamp(2rem, 3.6vw, 3rem);
+    margin-bottom: 0.7rem;
+}
+
+/* SECTION 5: DISCOVER BY SCENT — WARM SAND (#D7C8B5) */
+.sand-section {
+    background: var(--color-sand);
+    color: var(--color-ink);
+    padding: 0 0 clamp(4rem, 7vw, 6rem);
+}
+
+.family-mood-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.2rem;
+}
+
+.family-mood-card {
+    position: relative;
+    padding: 2.1rem 1.6rem;
+    background: var(--color-ivory);
+    border: 1px solid rgba(32, 30, 26, 0.1);
+    text-decoration: none;
+    transition: var(--transition-smooth);
+}
+
+.family-mood-card:hover {
+    background: var(--color-charcoal);
+    color: var(--color-ivory);
+    transform: translateY(-5px);
+}
+
+.family-mood-card:hover p {
+    color: rgba(243, 239, 232, 0.74);
+}
+
+.family-mood-card span {
+    display: block;
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-amber);
+    margin-bottom: 0.6rem;
+}
+
+.family-mood-card h3 {
+    font-size: 1.85rem;
+    margin-bottom: 0.45rem;
+}
+
+.family-mood-card p {
+    font-size: 0.85rem;
+    line-height: 1.65;
+}
+
+/* SECTION 6: THE FRAGRANCE EXPERIENCE — DEEP MOSS (#3E4438) */
+.olfactory-stage {
+    background: var(--color-moss);
+    color: var(--color-ivory);
+    padding: clamp(4.5rem, 7vw, 6.5rem) 0;
+    position: relative;
+    overflow: hidden;
+}
+
+.olfactory-grid {
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    gap: clamp(2.5rem, 5vw, 5rem);
+    align-items: center;
+}
+
+.olfactory-visual {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 350px;
+}
+
+.olfactory-rings-svg {
+    width: min(350px, 80vw);
+    height: min(350px, 80vw);
+}
+
+.pyramid-ring {
+    transition: stroke 0.45s ease, stroke-width 0.45s ease, opacity 0.45s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: center;
+}
+
+.pyramid-ring.active {
+    stroke: var(--color-sand);
+    stroke-width: 2.5;
+    opacity: 1;
+    transform: scale(1.03);
+}
+
+.olfactory-core-label {
+    position: absolute;
+    text-align: center;
+    max-width: 180px;
+    pointer-events: none;
+}
+
+.olfactory-core-label span {
+    display: block;
+    font-size: 0.65rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--color-sand);
+    margin-bottom: 0.25rem;
+}
+
+.olfactory-core-label strong {
+    font-family: var(--font-serif);
+    font-size: 1.85rem;
+    font-weight: 400;
+    color: var(--color-ivory);
+}
+
+.olfactory-copy h2 {
+    color: var(--color-ivory);
+    font-size: clamp(2.4rem, 4.4vw, 3.6rem);
+    margin-bottom: 0.9rem;
+}
+
+.olfactory-copy > p {
+    color: rgba(243, 239, 232, 0.78);
+    margin-bottom: 1.8rem;
+}
+
+.olfactory-tabs {
+    display: grid;
+    gap: 0.8rem;
+    margin-bottom: 1.6rem;
+}
+
+.olfactory-tab {
+    text-align: left;
+    padding: 1.1rem 1.3rem;
+    background: rgba(23, 23, 21, 0.22);
+    border: 1px solid rgba(243, 239, 232, 0.16);
+    color: var(--color-ivory);
+    cursor: pointer;
+    transition: var(--transition-smooth);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+
+.olfactory-tab:hover,
+.olfactory-tab.active {
+    background: rgba(166, 95, 61, 0.28);
+    border-color: var(--color-sand);
+    transform: translateX(6px);
+}
+
+.olfactory-tab strong {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: 1.45rem;
+    font-weight: 400;
+    color: var(--color-ivory);
+}
+
+.olfactory-tab span {
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-sand);
+}
+
+.olfactory-tab small {
+    color: rgba(243, 239, 232, 0.72);
+    font-size: 0.82rem;
+}
+
+.olfactory-notes-tray {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    min-height: 44px;
+}
+
+.olfactory-note-link {
+    padding: 0.55rem 1.1rem;
+    border: 1px solid rgba(215, 200, 181, 0.4);
+    color: var(--color-ivory);
+    text-decoration: none;
+    font-size: 0.74rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transition: var(--transition-fast);
+}
+
+.olfactory-note-link:hover {
+    background: var(--color-ivory);
+    color: var(--color-ink);
+    border-color: var(--color-ivory);
+}
+
+/* SECTION 7: SIGNATURE PRODUCT STORY (#F3EFE8) */
+.spotlight-stage {
+    padding: clamp(4rem, 7vw, 6rem) 0;
+}
+
+.spotlight-card {
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    gap: clamp(2rem, 5vw, 4.5rem);
+    align-items: center;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    padding: clamp(1.5rem, 4vw, 3.5rem);
+}
+
+.spotlight-media {
+    overflow: hidden;
+    background: var(--color-ivory-dark);
+}
+
+.spotlight-media img {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.spotlight-card:hover .spotlight-media img {
+    transform: scale(1.04);
+}
+
+.spotlight-notes-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.2rem 0 1.8rem;
+}
+
+.spotlight-notes-row span {
+    padding: 0.4rem 0.85rem;
+    background: var(--color-ivory);
+    border: 1px solid var(--color-border);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* SECTION 8: DISCOVERY & GIFTING (#D7C8B5) */
+.discovery-callout {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 2.5rem;
+    align-items: center;
+    padding: clamp(2rem, 4.5vw, 3.4rem);
+    background: var(--color-ivory);
+    border: 1px solid rgba(32, 30, 26, 0.1);
+    margin: 0 auto 2.5rem;
+}
+
+.discovery-callout h2 {
+    font-size: clamp(2.2rem, 4vw, 3.3rem);
+    margin-bottom: 0.8rem;
+}
+
+.discovery-steps {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.discovery-step {
+    padding: 1rem 1.2rem;
+    background: var(--color-white);
+    border-left: 2px solid var(--color-amber);
+    font-size: 0.88rem;
+}
+
+/* SECTION 10: FINAL BRAND STORY & PRIVATE DISPATCH (#171715) */
+.dark-story-section {
+    background: var(--color-charcoal);
+    color: var(--color-ivory);
+    padding: clamp(4.5rem, 8vw, 7rem) 0;
+}
+
+.atelier-story-grid {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: clamp(2rem, 5vw, 4.5rem);
+    align-items: center;
+}
+
+.atelier-emblem-box {
+    aspect-ratio: 1 / 1;
+    max-width: 360px;
+    width: 100%;
+    margin: 0 auto;
+    border: 1px solid rgba(215, 200, 181, 0.22);
+    background: rgba(255, 255, 255, 0.02);
+    display: grid;
+    place-items: center;
+    padding: 2rem;
+}
+
+.atelier-emblem-svg path,
+.atelier-emblem-svg circle,
+.atelier-emblem-svg rect {
+    stroke-dasharray: 420;
+    stroke-dashoffset: 420;
+    transition: stroke-dashoffset 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atelier-emblem-box.is-visible .atelier-emblem-svg path,
+.atelier-emblem-box.is-visible .atelier-emblem-svg circle,
+.atelier-emblem-box.is-visible .atelier-emblem-svg rect {
+    stroke-dashoffset: 0;
+}
+
+.dark-story-section h2 {
+    color: var(--color-ivory);
+    font-size: clamp(2.4rem, 4.5vw, 3.8rem);
+    margin-bottom: 1rem;
+}
+
+.dark-story-section p {
+    color: rgba(243, 239, 232, 0.78);
+    margin-bottom: 1.8rem;
+}
+
+.dark-story-section .btn-secondary {
+    border-color: rgba(243, 239, 232, 0.45);
+    color: var(--color-ivory);
+}
+
+.dark-story-section .btn-secondary:hover {
+    background: var(--color-ivory);
+    color: var(--color-ink);
+}
+
+.dark-story-section .editorial-link {
+    color: var(--color-sand);
+}
+
+/* SCROLL REVEALS */
+.reveal-item {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+        opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+    will-change: opacity, transform;
+}
+
+.reveal-item.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.magnetic-btn {
+    will-change: transform;
+}
+
+@keyframes editorialRise {
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes lineGrow {
+    to { transform: scaleX(1); }
+}
+
+@keyframes heroFlaconReveal {
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes heroSlowPan {
+    0% { transform: scale(1.03) translate3d(0, 0, 0); }
+    100% { transform: scale(1.08) translate3d(-1.2%, -0.8%, 0); }
+}
+
+@keyframes auraPulse {
+    0%, 100% { transform: scale(0.97); opacity: 0.45; }
+    50% { transform: scale(1.03); opacity: 0.85; }
+}
+
+@keyframes scrollCueDrop {
+    0% { transform: scaleY(0.3); transform-origin: top; opacity: 0.3; }
+    50% { transform: scaleY(1); transform-origin: top; opacity: 1; }
+    100% { transform: scaleY(0.3); transform-origin: bottom; opacity: 0.2; }
+}
+
+@media (max-width: 960px) {
+    .hero-grid,
+    .brand-intro-grid,
+    .asymmetric-feature,
+    .olfactory-grid,
+    .spotlight-card,
+    .discovery-callout,
+    .atelier-story-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .hero-visual-stage {
+        min-height: 320px;
+    }
+}
+
+@media (max-width: 768px) {
+    .hero-stage {
+        min-height: auto;
+        padding-top: 2.5rem;
+        padding-bottom: 4rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scroll-progress-bar,
+    .hero-kicker,
+    .hero-kicker-line,
+    .hero-title,
+    .hero-lead,
+    .hero-cta-row,
+    .hero-visual-stage,
+    .reveal-item {
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .hero-bg-layer,
+    .aura-ring,
+    .scroll-line {
+        animation: none !important;
+    }
+
+    .atelier-emblem-svg path,
+    .atelier-emblem-svg circle,
+    .atelier-emblem-svg rect {
+        stroke-dashoffset: 0 !important;
+        transition: none !important;
+    }
+}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Checkout — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="shop-header">
+    <span class="eyebrow">Direct Checkout</span>
+    <h1>Complete Your Order</h1>
+    <p>Enter your contact and delivery details below—no sign-in required. All totals, discounts, taxes, and stock are verified server-side.</p>
+</section>
+
+<section class="container checkout-layout">
+    <div class="checkout-form-col">
+        <form id="checkout-form" class="card-panel">
+            <h3>Contact &amp; Delivery Information</h3>
+            <div class="form-row">
+                <label>Full Name
+                    <input type="text" name="full_name" required>
+                </label>
+                <label>Email Address
+                    <input type="email" name="email" required>
+                </label>
+            </div>
+            <div class="form-row">
+                <label>10-Digit Indian Mobile Number
+                    <input type="tel" name="phone" placeholder="+91 9876543210" required>
+                </label>
+                <label>6-Digit PIN Code
+                    <input type="text" name="pincode" pattern="[1-9][0-9]{5}" maxlength="6" placeholder="400001" required>
+                </label>
+            </div>
+            <label>Street Address
+                <input type="text" name="address_line1" required placeholder="House / Flat No., Building, Street">
+            </label>
+            <label>Apartment, Suite or Landmark (Optional)
+                <input type="text" name="address_line2">
+            </label>
+            <div class="form-row">
+                <label>City
+                    <input type="text" name="city" required>
+                </label>
+                <label>State / Union Territory
+                    <select name="state" required>
+                        <option value="">Select State</option>
+                        {% for st in indian_states %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+                    </select>
+                </label>
+            </div>
+            <label>Order Notes (Optional)
+                <textarea name="order_notes" rows="2" maxlength="500" placeholder="Gift note or delivery instructions..."></textarea>
+            </label>
+
+            <h3>Payment Method</h3>
+            <div class="payment-methods">
+                <label class="payment-option {% if not razorpay_configured %}is-disabled{% endif %}">
+                    <input type="radio" name="payment_method" value="razorpay" {% if razorpay_configured %}checked{% else %}disabled{% endif %}>
+                    <div>
+                        <strong>Online Payment via Razorpay {% if not razorpay_configured %}(Coming Soon){% endif %}</strong>
+                        <span>
+                            {% if razorpay_configured %}
+                                UPI, Cards, Net Banking, and Wallets
+                            {% else %}
+                                Online UPI &amp; Card payments will activate once Razorpay keys are configured.
+                            {% endif %}
+                        </span>
+                    </div>
+                </label>
+                {% if cart.cod_eligible %}
+                <label class="payment-option">
+                    <input type="radio" name="payment_method" value="cod" {% if not razorpay_configured %}checked{% endif %}>
+                    <div>
+                        <strong>Cash on Delivery (COD)</strong>
+                        <span>Available for eligible orders up to {{ cart.cod_max_amount | inr }}</span>
+                    </div>
+                </label>
+                {% else %}
+                <p class="muted-note">Cash on Delivery is unavailable for orders above {{ cart.cod_max_amount | inr }}.</p>
+                {% endif %}
+            </div>
+
+            <button type="submit" id="place-order-btn" class="btn-primary full-width" {% if not razorpay_configured and not cart.cod_eligible %}disabled{% endif %}>
+                {% if not razorpay_configured and cart.cod_eligible %}
+                    Place COD Order ({{ cart.grand_total | inr }})
+                {% else %}
+                    Pay &amp; Place Order ({{ cart.grand_total | inr }})
+                {% endif %}
+            </button>
+        </form>
+    </div>
+
+    <aside class="cart-summary-card">
+        <h3>Order Summary</h3>
+        <div class="checkout-items-list">
+            {% for item in cart['items'] %}
+            <div class="checkout-item-row">
+                <img src="{{ item.image_url }}" alt="{{ item.product_name }}">
+                <div>
+                    <strong>{{ item.product_name }}</strong>
+                    <div class="muted-note">{{ item.size_label }} &times; {{ item.quantity }}</div>
+                </div>
+                <strong>{{ item.line_total | inr }}</strong>
+            </div>
+            {% endfor %}
+        </div>
+
+        <form id="checkout-coupon-form" class="coupon-form">
+            <input type="text" name="code" value="{{ cart.applied_coupon.code if cart.applied_coupon else '' }}" placeholder="Coupon code" aria-label="Coupon code">
+            <button type="submit" class="btn-secondary">Apply</button>
+        </form>
+
+        <div class="summary-rows">
+            <div><span>Subtotal</span><strong>{{ cart.subtotal | inr }}</strong></div>
+            {% if cart.discount_total > 0 %}
+                <div class="discount"><span>Discount</span><strong>-{{ cart.discount_total | inr }}</strong></div>
+            {% endif %}
+            <div><span>Shipping</span><strong>{% if cart.shipping_fee == 0 %}Complimentary{% else %}{{ cart.shipping_fee | inr }}{% endif %}</strong></div>
+            <div><span>{{ 'Included GST' if cart.gst_inclusive else 'GST' }} ({{ cart.gst_rate_percent }}%)</span><strong>{{ cart.tax_total | inr }}</strong></div>
+            <div class="total-row"><span>Grand Total</span><strong>{{ cart.grand_total | inr }}</strong></div>
+        </div>
+    </aside>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if razorpay_configured %}
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+{% endif %}
+<script type="module" src="{{ url_for('static', filename='js/checkout.js') }}"></script>
+{% endblock %}

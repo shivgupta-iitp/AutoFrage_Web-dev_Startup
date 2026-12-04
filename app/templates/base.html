@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% if not allow_indexing %}<meta name="robots" content="noindex, nofollow">{% endif %}
+    <title>{% block title %}AUTOFRAG — Modern Niche Perfumery{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}AUTOFRAG — Modern Indian niche fragrance house. Explore signature Eau de Parfum compositions, olfactory note pyramids, and curated discovery sets.{% endblock %}">
+    <link rel="canonical" href="{% block canonical_url %}{{ request.base_url }}{% endblock %}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+
+    <meta property="og:site_name" content="AUTOFRAG">
+    <meta property="og:title" content="{% block og_title %}AUTOFRAG — Modern Niche Perfumery{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}Modern Indian niche fragrance house.{% endblock %}">
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+    <meta property="og:url" content="{{ request.base_url }}">
+    {% set default_og_image = request.url_root.rstrip('/') ~ url_for('static', filename='images/hero-placeholder.svg') %}
+    <meta property="og:image" content="{% block og_image %}{{ default_og_image }}{% endblock %}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="{% block twitter_image %}{{ default_og_image }}{% endblock %}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    {% block head_extra %}{% endblock %}
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "name": "AUTOFRAG",
+          "url": {{ request.url_root.rstrip('/') | tojson }},
+          "logo": {{ (request.url_root.rstrip('/') ~ url_for('static', filename='images/favicon.svg')) | tojson }}
+        },
+        {
+          "@type": "WebSite",
+          "name": "AUTOFRAG",
+          "url": {{ request.url_root.rstrip('/') | tojson }},
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": {{ (request.url_root.rstrip('/') ~ url_for('store.shop') ~ '?q={search_term_string}') | tojson }},
+            "query-input": "required name=search_term_string"
+          }
+        }
+      ]
+    }
+    </script>
+    {% block structured_data %}{% endblock %}
+</head>
+<body>
+    <div id="scroll-progress-bar" class="scroll-progress-bar" aria-hidden="true"></div>
+
+    {% set ann = site_settings.get('announcement_bar', {}) %}
+    {% if ann.get('enabled', True) %}
+    <div class="announcement-bar">
+        {{ ann.get('text', 'Complimentary shipping on orders above ₹1,999 across serviceable Indian PIN codes') }}
+        {% if ann.get('highlight') %}
+            &middot; <a href="{{ ann.get('link', '/shop') }}"><span>{{ ann.get('highlight') }}</span></a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <header class="site-header">
+        <nav class="nav-container" aria-label="Main navigation">
+            <button type="button" class="mobile-menu-btn" data-open-drawer="mobile-nav-drawer" aria-label="Open navigation menu">&#9776;</button>
+            <a href="{{ url_for('store.home') }}" class="brand-logo">AUTOFRAG</a>
+
+            <ul class="nav-links">
+                <li><a href="{{ url_for('store.shop') }}">Shop All</a></li>
+                <li><a href="{{ url_for('store.shop', gender='men') }}">Men's</a></li>
+                <li><a href="{{ url_for('store.shop', gender='women') }}">Women's</a></li>
+                <li><a href="{{ url_for('store.shop', gender='unisex') }}">Unisex</a></li>
+                <li class="nav-item-dropdown">
+                    <a href="{{ url_for('store.shop') }}" class="nav-dropdown-trigger" aria-haspopup="true">Collections &#9662;</a>
+                    <div class="nav-mega-menu" role="menu">
+                        <div class="mega-menu-col">
+                            <span class="mega-heading">House Collections</span>
+                            {% for col in nav_collections %}
+                                <a href="{{ url_for('store.collection_detail', slug=col.slug) }}">{{ col.name }}</a>
+                            {% else %}
+                                <a href="{{ url_for('store.shop') }}">All Fragrances</a>
+                            {% endfor %}
+                        </div>
+                        <div class="mega-menu-col">
+                            <span class="mega-heading">Formats &amp; Gifting</span>
+                            <a href="{{ url_for('store.shop', category='discovery-sets') }}">Discovery Sets</a>
+                            <a href="{{ url_for('store.shop', category='gift-collections') }}">Gift Collections</a>
+                            <a href="{{ url_for('store.fragrance_finder') }}">Fragrance Finder Quiz</a>
+                        </div>
+                    </div>
+                </li>
+                <li><a href="{{ url_for('store.fragrance_finder') }}">Discovery</a></li>
+                <li><a href="{{ url_for('content.story_page') }}">Our Story</a></li>
+            </ul>
+
+            <div class="nav-actions">
+                <button type="button" class="icon-btn" data-open-drawer="search-modal" aria-label="Search fragrances">Search</button>
+                <button type="button" class="icon-btn cart-trigger hide-sm" data-open-drawer="wishlist-drawer" aria-label="Open saved fragrances">
+                    Wishlist <span class="cart-count" data-wishlist-count>0</span>
+                </button>
+                <a href="{{ url_for('store.track_order') }}" class="icon-btn hide-sm">Track Order</a>
+                {% if is_admin %}
+                    <a href="{{ url_for('admin.dashboard') }}" class="icon-btn admin-pill">Admin</a>
+                {% endif %}
+                <button type="button" class="icon-btn cart-trigger" data-open-drawer="cart-drawer" aria-label="Open shopping bag">
+                    Bag <span class="cart-count" data-cart-count>{{ cart_count }}</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="main-content">{% block content %}{% endblock %}</main>
+
+    <footer class="site-footer">
+        <div class="footer-grid">
+            <div class="footer-col">
+                <div class="footer-brand">AUTOFRAG</div>
+                <p class="footer-description">Modern niche perfumery house in India. Transparent olfactory pyramids, expressive compositions, and curated discovery sets.</p>
+                <form class="footer-newsletter" data-newsletter-form data-source="footer">
+                    <label for="footer-newsletter-email" class="sr-only">Email address</label>
+                    <input id="footer-newsletter-email" type="email" name="email" placeholder="Join the private dispatch" required>
+                    <button type="submit" class="btn-secondary light">Subscribe</button>
+                </form>
+                <div class="footer-social">
+                    <span>Follow</span>
+                    <a href="{{ url_for('content.contact_page') }}">Concierge</a>
+                    <a href="{{ url_for('store.fragrance_finder') }}">Scent Quiz</a>
+                </div>
+            </div>
+            <div class="footer-col">
+                <h4>Explore</h4>
+                <ul>
+                    <li><a href="{{ url_for('store.shop') }}">Shop All</a></li>
+                    <li><a href="{{ url_for('store.shop', gender='men') }}">Men's Fragrances</a></li>
+                    <li><a href="{{ url_for('store.shop', gender='women') }}">Women's Fragrances</a></li>
+                    <li><a href="{{ url_for('store.shop', gender='unisex') }}">Unisex Collection</a></li>
+                    <li><a href="{{ url_for('store.shop', category='discovery-sets') }}">Discovery Sets</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>House &amp; Care</h4>
+                <ul>
+                    <li><a href="{{ url_for('content.about_page') }}">About AUTOFRAG</a></li>
+                    <li><a href="{{ url_for('content.story_page') }}">Our Story</a></li>
+                    <li><a href="{{ url_for('content.faq_page') }}">FAQ</a></li>
+                    <li><a href="{{ url_for('store.track_order') }}">Track Order</a></li>
+                    <li><a href="{{ url_for('content.contact_page') }}">Contact &amp; Support</a></li>
+                    <li><a href="{{ url_for('content.policy_page', slug='grievance') }}">Grievance Officer</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Policies &amp; Payments</h4>
+                <ul>
+                    <li><a href="{{ url_for('content.policy_page', slug='shipping') }}">Shipping Policy</a></li>
+                    <li><a href="{{ url_for('content.policy_page', slug='returns') }}">Return &amp; Refund Policy</a></li>
+                    <li><a href="{{ url_for('content.policy_page', slug='cancellation') }}">Cancellation Policy</a></li>
+                    <li><a href="{{ url_for('content.policy_page', slug='privacy') }}">Privacy Policy (DPDP)</a></li>
+                    <li><a href="{{ url_for('content.policy_page', slug='terms') }}">Terms &amp; Conditions</a></li>
+                </ul>
+                <p class="footer-payment-note">INR Pricing &middot; UPI, Cards &amp; Net Banking via Razorpay</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; {{ now_year }} AUTOFRAG. All rights reserved.</p>
+            <p>Compliant-ready structure for Consumer Protection (E-Commerce) Rules &amp; DPDP Act, 2023.</p>
+        </div>
+    </footer>
+
+    <!-- Backdrop -->
+    <div id="drawer-backdrop" class="drawer-backdrop"></div>
+
+    <!-- Mobile Navigation Drawer -->
+    <aside id="mobile-nav-drawer" class="drawer drawer-left" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Mobile menu">
+        <div class="drawer-header">
+            <span class="brand-logo">AUTOFRAG</span>
+            <button type="button" class="drawer-close" data-close-drawer aria-label="Close menu">&times;</button>
+        </div>
+        <nav class="mobile-nav-list">
+            <a href="{{ url_for('store.shop') }}">Shop All</a>
+            <a href="{{ url_for('store.shop', gender='men') }}">Men's</a>
+            <a href="{{ url_for('store.shop', gender='women') }}">Women's</a>
+            <a href="{{ url_for('store.shop', gender='unisex') }}">Unisex</a>
+            <a href="{{ url_for('store.shop', category='discovery-sets') }}">Discovery Sets</a>
+            <a href="{{ url_for('store.fragrance_finder') }}">Discovery Quiz</a>
+            <a href="{{ url_for('content.story_page') }}">Our Story</a>
+            {% if nav_collections %}
+                <span class="mobile-nav-heading">Collections</span>
+                {% for col in nav_collections %}
+                    <a href="{{ url_for('store.collection_detail', slug=col.slug) }}" class="mobile-sub-link">{{ col.name }}</a>
+                {% endfor %}
+            {% endif %}
+            <hr>
+            <a href="{{ url_for('store.track_order') }}">Track Order</a>
+            <button type="button" class="mobile-nav-btn-link" data-open-drawer="wishlist-drawer">Saved Fragrances (<span data-wishlist-count>0</span>)</button>
+            <a href="{{ url_for('content.contact_page') }}">Support &amp; Grievance</a>
+            {% if is_admin %}
+                <a href="{{ url_for('admin.dashboard') }}">Admin Dashboard</a>
+            {% endif %}
+        </nav>
+    </aside>
+
+    <!-- Slide-out Cart Drawer -->
+    <aside id="cart-drawer" class="drawer drawer-right" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Shopping bag">
+        <div class="drawer-header">
+            <h3>Your Bag (<span data-cart-count>{{ cart_count }}</span>)</h3>
+            <button type="button" class="drawer-close" data-close-drawer aria-label="Close bag">&times;</button>
+        </div>
+        <div id="cart-drawer-body" class="drawer-body"></div>
+        <div id="cart-drawer-footer" class="drawer-footer"></div>
+    </aside>
+
+    <!-- Slide-out Wishlist Drawer -->
+    <aside id="wishlist-drawer" class="drawer drawer-right" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Saved fragrances">
+        <div class="drawer-header">
+            <h3>Saved (<span data-wishlist-count>0</span>)</h3>
+            <button type="button" class="drawer-close" data-close-drawer aria-label="Close wishlist">&times;</button>
+        </div>
+        <div id="wishlist-drawer-body" class="drawer-body"></div>
+    </aside>
+
+    <!-- Global Search Modal -->
+    <div id="search-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search fragrances">
+        <div class="modal-card search-modal-card">
+            <div class="modal-header">
+                <h3>Search Fragrances &amp; Notes</h3>
+                <button type="button" class="drawer-close" data-close-drawer aria-label="Close search">&times;</button>
+            </div>
+            <form action="{{ url_for('store.shop') }}" method="get" class="search-modal-form">
+                <input id="global-search-input" type="search" name="q" placeholder="Search by scent name, oud, saffron, bergamot..." autocomplete="off" aria-label="Search fragrances and notes">
+                <button type="submit" class="btn-primary">Search</button>
+            </form>
+            <div id="global-search-results" class="search-results-list">
+                <p class="muted-note">Type at least 2 characters to search fragrances or notes.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="dpdp-consent-banner" class="dpdp-banner" role="region" aria-label="Privacy and cookie notice" hidden>
+        <p>AUTOFRAG uses essential session cookies for your shopping bag and account security. Review our <a href="{{ url_for('content.policy_page', slug='privacy') }}">Privacy Policy (DPDP)</a>.</p>
+        <button type="button" id="dpdp-consent-accept" class="btn-secondary xs">Acknowledge</button>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script type="module" src="{{ url_for('static', filename='js/ui.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

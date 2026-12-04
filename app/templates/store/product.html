@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}{{ product.seo_title or (product.name ~ ' — AUTOFRAG') }}{% endblock %}
+{% block meta_description %}{{ product.seo_description or product.short_description or product.description[:155] }}{% endblock %}
+{% block og_title %}{{ product.name }} — AUTOFRAG{% endblock %}
+{% block og_description %}{{ product.short_description or product.description[:155] }}{% endblock %}
+{% block og_type %}product{% endblock %}
+{% set abs_product_image = product.image_url if (product.image_url and product.image_url.startswith('http')) else (request.url_root.rstrip('/') ~ (product.image_url or url_for('static', filename='images/placeholder-bottle.svg'))) %}
+{% block og_image %}{{ abs_product_image }}{% endblock %}
+{% block twitter_image %}{{ abs_product_image }}{% endblock %}
+
+{% block structured_data %}
+{% set primary_sku = product.variants[0].sku if product.variants else product.slug %}
+{% set prices = product.variants | map(attribute='price') | list if product.variants else [product.min_price] %}
+{% set low_price = prices | min %}
+{% set high_price = prices | max %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": {{ product.name | tojson }},
+  "sku": {{ primary_sku | tojson }},
+  "description": {{ (product.short_description or product.description) | tojson }},
+  "image": [{{ abs_product_image | tojson }}],
+  "brand": {"@type": "Brand", "name": "AUTOFRAG"},
+  "offers": {
+    "@type": "AggregateOffer",
+    "priceCurrency": "INR",
+    "lowPrice": {{ low_price | tojson }},
+    "highPrice": {{ high_price | tojson }},
+    "offerCount": {{ (product.variants | length) if product.variants else 1 }},
+    "availability": "https://schema.org/{{ 'InStock' if product.in_stock else 'OutOfStock' }}",
+    "url": {{ request.base_url | tojson }}
+  }
+  {% if product.average_rating and product.review_count %}
+  ,"aggregateRating": {
+    "@type": "AggregateRating",
+    "ratingValue": {{ product.average_rating | tojson }},
+    "reviewCount": {{ product.review_count | tojson }}
+  }
+  {% endif %}
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="breadcrumb container">
+    <a href="{{ url_for('store.home') }}">Home</a> /
+    <a href="{{ url_for('store.shop') }}">Shop</a> /
+    <span>{{ product.name }}</span>
+</div>
+
+<section id="pdp-root"
+         class="product-detail"
+         data-product-id="{{ product.id }}"
+         data-product-slug="{{ product.slug }}"
+         data-product-name="{{ product.name }}"
+         data-product-image="{{ product.image_url }}"
+         data-product-price="{{ product.min_price }}">
+
+    <div class="pd-gallery">
+        <img id="pdp-main-image" src="{{ product.image_url }}" alt="{{ product.name }}" title="Click to enlarge" role="button" tabindex="0" width="600" height="750">
+        {% if product.images and product.images|length > 1 %}
+        <div class="gallery-thumbs">
+            {% for img in product.images %}
+            <button type="button" class="thumb-btn {% if loop.first %}active{% endif %}" data-gallery-thumb data-src="{{ img.image_url }}">
+                <img src="{{ img.image_url }}" alt="{{ img.alt_text or product.name }}">
+            </button>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="pd-info">
+        <span class="family-tag">
+            {{ product.fragrance_family }}
+            {% if product.collections %} &middot; {{ product.collections.name }}{% endif %}
+        </span>
+        <h1>{{ product.name }}</h1>
+        {% if product.subtitle %}
+            <p class="pd-subtitle">{{ product.subtitle }}</p>
+        {% endif %}
+
+        {% if product.average_rating %}
+            <div class="pd-rating-summary">&#9733; {{ product.average_rating }} / 5 &middot; {{ product.review_count }} verified customer review(s)</div>
+        {% endif %}
+
+        <p class="price">
+            <span id="pdp-price">{{ product.min_price | inr }}</span>
+            <span id="pdp-compare-price" class="compare" {% if not product.compare_at_price %}style="display:none"{% endif %}>
+                {% if product.compare_at_price %}{{ product.compare_at_price | inr }}{% endif %}
+            </span>
+        </p>
+
+        <p class="desc">{{ product.description }}</p>
+
+        {% if product.variants %}
+        <div class="variant-section">
+            <span class="field-label" id="size-group-label">Select Size</span>
+            <div class="variant-grid" role="group" aria-labelledby="size-group-label">
+                {% for v in product.variants %}
+                <button type="button"
+                        class="variant-chip {% if loop.first %}active{% endif %}"
+                        data-variant-id="{{ v.id }}"
+                        data-label="{{ v.size_label }}"
+                        data-sku="{{ v.sku }}"
+                        data-price="{{ v.price }}"
+                        data-compare="{{ v.compare_at_price or '' }}"
+                        data-stock="{{ v.inventory.available_quantity }}">
+                    <strong>{{ v.size_label }}</strong>
+                    <span>{{ v.price | inr }}</span>
+                </button>
+                {% endfor %}
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;">
+                <div id="pdp-stock-status" class="stock-badge">Checking stock...</div>
+                <span id="pdp-sku" class="muted-note" style="font-size:0.82rem;">SKU {{ product.variants[0].sku }}</span>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="qty-row">
+            <label class="field-label" for="pdp-qty-input">Quantity</label>
+            <div class="qty-stepper">
+                <button type="button" id="pdp-qty-dec" class="qty-btn" aria-label="Decrease quantity">-</button>
+                <input id="pdp-qty-input" type="number" value="1" min="1" max="20" readonly>
+                <button type="button" id="pdp-qty-inc" class="qty-btn" aria-label="Increase quantity">+</button>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button type="button" id="pdp-add-to-cart" class="btn-primary">Add to Bag</button>
+            <button type="button" id="pdp-buy-now" class="btn-secondary">Buy Now</button>
+            <button type="button" class="btn-secondary icon-square" data-wishlist-toggle="{{ product.id }}" aria-label="Save to wishlist">&#9825;</button>
+        </div>
+
+        <div class="pincode-box">
+            <label class="field-label" for="pincode-input">Check Delivery Estimate (India)</label>
+            <form id="pincode-check-form" class="pincode-form" novalidate>
+                <input id="pincode-input" type="text" name="pincode" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit PIN code" required>
+                <button type="submit" class="btn-secondary">Check</button>
+            </form>
+            <div id="pincode-check-result" class="pincode-result"></div>
+        </div>
+
+        <div class="policy-notes">
+            <div><strong>Shipping:</strong> Dispatched via fragrance-compliant surface courier across serviceable Indian PIN codes. <a href="{{ url_for('content.policy_page', slug='shipping') }}">Shipping Policy</a></div>
+            <div><strong>Returns:</strong> Opened bottles are non-returnable for hygiene; damaged or incorrect deliveries are replaced/refunded. <a href="{{ url_for('content.policy_page', slug='returns') }}">Return Policy</a></div>
+        </div>
+
+        <div class="product-meta">
+            <div><span>Concentration</span><strong>{{ product.concentration or 'Eau de Parfum' }}</strong></div>
+            <div><span>Scent Profile</span><strong>{{ product.scent_profile or product.fragrance_family }}</strong></div>
+            {% if product.occasions %}<div><span>Occasion</span><strong>{{ product.occasions | join(', ') | title }}</strong></div>{% endif %}
+            {% if product.seasons %}<div><span>Season</span><strong>{{ product.seasons | join(', ') | title }}</strong></div>{% endif %}
+            {% if product.longevity %}<div><span>Longevity</span><strong>{{ product.longevity }}</strong></div>{% endif %}
+            {% if product.projection %}<div><span>Projection</span><strong>{{ product.projection }}</strong></div>{% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- Visual Scent Pyramid -->
+{% set notes = product.notes_by_layer %}
+{% if notes.top or notes.heart or notes.base %}
+<section class="scent-pyramid-section container">
+    <h2 class="section-title">Olfactory Composition</h2>
+    <div class="scent-pyramid">
+        <div class="pyramid-tier tier-top">
+            <span class="tier-label">Top Notes &middot; First Impression</span>
+            <div class="tier-notes">
+                {% for n in notes.top %}<a href="{{ url_for('store.shop', note=n.slug) }}" class="note-chip">{{ n.name }}</a>{% else %}<span class="muted-note">Not specified</span>{% endfor %}
+            </div>
+        </div>
+        <div class="pyramid-tier tier-heart">
+            <span class="tier-label">Heart Notes &middot; The Core Character</span>
+            <div class="tier-notes">
+                {% for n in notes.heart %}<a href="{{ url_for('store.shop', note=n.slug) }}" class="note-chip">{{ n.name }}</a>{% else %}<span class="muted-note">Not specified</span>{% endfor %}
+            </div>
+        </div>
+        <div class="pyramid-tier tier-base">
+            <span class="tier-label">Base Notes &middot; Lasting Dry-Down</span>
+            <div class="tier-notes">
+                {% for n in notes.base %}<a href="{{ url_for('store.shop', note=n.slug) }}" class="note-chip">{{ n.name }}</a>{% else %}<span class="muted-note">Not specified</span>{% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- Editorial Details -->
+<section class="pdp-details-grid container">
+    {% if product.fragrance_story %}
+    <div class="detail-panel"><h3>The Fragrance Story</h3><p>{{ product.fragrance_story }}</p></div>
+    {% endif %}
+    {% if product.how_it_smells %}
+    <div class="detail-panel"><h3>How It Smells</h3><p>{{ product.how_it_smells }}</p></div>
+    {% endif %}
+    {% if product.who_might_enjoy %}
+    <div class="detail-panel"><h3>Who Might Enjoy It</h3><p>{{ product.who_might_enjoy }}</p></div>
+    {% endif %}
+    {% if product.how_to_apply %}
+    <div class="detail-panel"><h3>How to Apply</h3><p>{{ product.how_to_apply }}</p></div>
+    {% endif %}
+    {% if product.ingredients_warnings %}
+    <div class="detail-panel full"><h3>Ingredients &amp; Safety Information</h3><p>{{ product.ingredients_warnings }}</p></div>
+    {% endif %}
+</section>
+
+<!-- Genuine Customer Reviews -->
+<section class="pdp-reviews-section container">
+    <h2 class="section-title">Customer Reviews</h2>
+    {% if product.reviews %}
+    <div class="reviews-grid">
+        {% for rev in product.reviews %}
+        <article class="review-card">
+            <div class="review-header">
+                <strong>{{ rev.author_name }}</strong>
+                <span>&#9733; {{ rev.rating }}/5</span>
+            </div>
+            {% if rev.is_verified_purchase %}<span class="verified-badge">Verified Purchase</span>{% endif %}
+            {% if rev.title %}<h4>{{ rev.title }}</h4>{% endif %}
+            <p>{{ rev.body }}</p>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="section-subtitle">No verified customer reviews have been published for this fragrance yet.</p>
+    {% endif %}
+</section>
+
+{% if product.related_products %}
+<section class="home-section">
+    <h2 class="section-title">You May Also Like</h2>
+    <div class="product-grid">
+        {% for p in product.related_products %}
+            {% include 'partials/_product_card.html' %}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<section id="recently-viewed-section" class="home-section" style="display:none">
+    <h2 class="section-title">Recently Viewed</h2>
+    <div id="recently-viewed-grid" class="product-grid"></div>
+</section>
+
+<!-- Image Zoom Modal -->
+<div id="image-zoom-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged product image">
+    <div class="modal-card zoom-modal-card">
+        <button type="button" class="drawer-close" data-close-drawer aria-label="Close zoom">&times;</button>
+        <img id="zoom-modal-img" src="{{ product.image_url }}" alt="{{ product.name }}">
+    </div>
+</div>
+
+<!-- Sticky Mobile Purchase Bar -->
+<div class="sticky-mobile-pdp">
+    <div>
+        <strong>{{ product.name }}</strong>
+        <span id="pdp-sticky-price">{{ product.min_price | inr }}</span>
+    </div>
+    <button type="button" id="pdp-sticky-add" class="btn-primary">Add to Bag</button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/product.js') }}"></script>
+{% endblock %}

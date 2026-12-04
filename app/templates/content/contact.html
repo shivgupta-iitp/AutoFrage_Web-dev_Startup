@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Contact & Grievance Support — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="shop-header">
+    <span class="eyebrow">Customer Care</span>
+    <h1>Contact Us</h1>
+    <p>Reach our concierge for order assistance, fragrance guidance, privacy requests, or formal grievances.</p>
+</section>
+<section class="container checkout-layout">
+    <form id="contact-form" class="card-panel">
+        <h3>Send a Message</h3>
+        <div class="form-row">
+            <label>Your Name<input type="text" name="name" required></label>
+            <label>Email Address<input type="email" name="email" required></label>
+        </div>
+        <div class="form-row">
+            <label>Indian Mobile (Optional)<input type="tel" name="phone" placeholder="+91 9876543210"></label>
+            <label>Inquiry Category
+                <select name="category">
+                    <option value="general">General Inquiry</option>
+                    <option value="order">Order Support</option>
+                    <option value="grievance">Consumer Grievance</option>
+                    <option value="privacy">Privacy / DPDP Request</option>
+                </select>
+            </label>
+        </div>
+        <label>Subject<input type="text" name="subject" required minlength="3"></label>
+        <label>Message<textarea name="message" rows="4" required minlength="10"></textarea></label>
+        <button type="submit" class="btn-primary">Submit Message</button>
+    </form>
+
+    <aside class="card-panel">
+        <h3>Grievance &amp; Support Details</h3>
+        <p><strong>Entity:</strong> {{ grievance.get('company_legal_name') }}</p>
+        <p><strong>Grievance Officer:</strong> {{ grievance.get('officer_name') }}</p>
+        <p><strong>Email:</strong> {{ grievance.get('email') }}</p>
+        <p><strong>Phone:</strong> {{ grievance.get('phone') }}</p>
+        <p><strong>Address:</strong> {{ grievance.get('address') }}</p>
+        <p class="muted-note">{{ grievance.get('response_sla') }}</p>
+    </aside>
+</section>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+import { apiFetch } from '{{ url_for("static", filename="js/api.js") }}';
+import { showToast } from '{{ url_for("static", filename="js/ui.js") }}';
+document.getElementById('contact-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    try {
+        const res = await apiFetch('/api/v1/contact', {
+            method: 'POST',
+            body: JSON.stringify({
+                name: fd.get('name'),
+                email: fd.get('email'),
+                phone: fd.get('phone'),
+                category: fd.get('category'),
+                subject: fd.get('subject'),
+                message: fd.get('message'),
+            }),
+        });
+        showToast(res.message, 'success');
+        form.reset();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Your Shopping Bag — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="shop-header">
+    <span class="eyebrow">AUTOFRAG</span>
+    <h1>Shopping Bag</h1>
+</section>
+
+<section class="container cart-page-wrap" id="cart-page-root">
+    {% if cart['items'] %}
+    <div class="cart-layout">
+        <div class="cart-items-col">
+            {% for item in cart['items'] %}
+            <article class="cart-line-card" data-variant-id="{{ item.variant_id }}">
+                <img src="{{ item.image_url }}" alt="{{ item.product_name }}" class="cart-line-img">
+                <div class="cart-line-info">
+                    <a href="{{ url_for('store.product_detail', slug=item.product_slug) }}"><h3>{{ item.product_name }}</h3></a>
+                    <p class="muted-note">{{ item.size_label }} &middot; SKU {{ item.sku }}</p>
+                    <p class="cart-unit-price">{{ item.unit_price | inr }} each</p>
+                    {% if item.available_stock < item.quantity %}
+                        <p class="pin-err">Only {{ item.available_stock }} available in stock.</p>
+                    {% endif %}
+                </div>
+                <div class="cart-line-controls">
+                    <div class="qty-stepper">
+                        <button type="button" class="qty-btn" data-page-qty="{{ item.variant_id }}" data-next="{{ item.quantity - 1 }}" aria-label="Decrease quantity">-</button>
+                        <span>{{ item.quantity }}</span>
+                        <button type="button" class="qty-btn" data-page-qty="{{ item.variant_id }}" data-next="{{ item.quantity + 1 }}" aria-label="Increase quantity">+</button>
+                    </div>
+                    <strong>{{ item.line_total | inr }}</strong>
+                    <button type="button" class="link-btn" data-page-remove="{{ item.variant_id }}">Remove</button>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+
+        <aside class="cart-summary-card">
+            <h3>Order Summary</h3>
+            <form id="cart-coupon-form" class="coupon-form">
+                <input type="text" name="code" value="{{ cart.applied_coupon.code if cart.applied_coupon else '' }}" placeholder="Coupon code (e.g. WELCOME10)" aria-label="Coupon code">
+                <button type="submit" class="btn-secondary">Apply</button>
+            </form>
+            <div style="margin-bottom:0.6rem;">
+                <button type="button" id="cart-coupon-clear" class="link-btn" {% if not cart.applied_coupon %}hidden{% endif %}>
+                    Remove coupon{% if cart.applied_coupon %} ({{ cart.applied_coupon.code }}){% endif %}
+                </button>
+            </div>
+            <p id="cart-coupon-error" class="pin-err" {% if not cart.coupon_error %}hidden{% endif %}>{{ cart.coupon_error or '' }}</p>
+            <div id="cart-ship-note" class="drawer-ship-note" style="margin-bottom:0.8rem;">
+                {% if cart.amount_for_free_shipping > 0 %}
+                    Add {{ cart.amount_for_free_shipping | inr }} more for complimentary shipping
+                {% else %}
+                    Complimentary shipping unlocked
+                {% endif %}
+            </div>
+            <div id="cart-summary-rows" class="summary-rows">
+                <div><span>Subtotal</span><strong>{{ cart.subtotal | inr }}</strong></div>
+                {% if cart.discount_total > 0 %}
+                    <div class="discount"><span>Coupon Discount</span><strong>-{{ cart.discount_total | inr }}</strong></div>
+                {% endif %}
+                <div><span>Estimated Shipping</span><strong>{% if cart.shipping_fee == 0 %}Complimentary{% else %}{{ cart.shipping_fee | inr }}{% endif %}</strong></div>
+                <div><span>{{ 'Included GST' if cart.gst_inclusive else 'Estimated GST' }} ({{ cart.gst_rate_percent }}%)</span><strong>{{ cart.tax_total | inr }}</strong></div>
+                <div class="total-row"><span>Total</span><strong>{{ cart.grand_total | inr }}</strong></div>
+            </div>
+            <a href="{{ url_for('checkout.checkout_page') }}" class="btn-primary full-width">Proceed to Checkout</a>
+            <a href="{{ url_for('store.shop') }}" class="btn-secondary full-width">Continue Shopping</a>
+        </aside>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <h3>Your bag is empty</h3>
+        <p>Discover our Eau de Parfum compositions or start with a Discovery Set.</p>
+        <a href="{{ url_for('store.shop') }}" class="btn-primary">Shop Fragrances</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/cart.js') }}"></script>
+{% endblock %}

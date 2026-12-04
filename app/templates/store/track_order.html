@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Track Order — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="shop-header">
+    <span class="eyebrow">Order Status &amp; Dispatch</span>
+    <h1>Track Your Order</h1>
+    <p>Enter your order number and checkout email or mobile number—no account or sign-in required.</p>
+</section>
+
+<section class="container page-narrow">
+    <form method="post" action="{{ url_for('store.track_order') }}" class="card-panel">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if error_message %}
+            <div class="auth-feedback error" role="alert">{{ error_message }}</div>
+        {% endif %}
+        <div class="form-row">
+            <label>Order Number
+                <input type="text" name="order_number" value="{{ order_number }}" placeholder="AF-20261204-XXXXXX" required>
+            </label>
+            <label>Checkout Email or Mobile Number
+                <input type="text" name="contact" value="{{ contact }}" placeholder="you@example.com or 9876543210" required>
+            </label>
+        </div>
+        <button type="submit" class="btn-primary">Track Order</button>
+    </form>
+
+    {% if order %}
+    <div class="card-panel" style="margin-top:1.5rem;">
+        <span class="eyebrow">Order {{ order.order_number }}</span>
+        <h2>Status: {{ order.status|title }}</h2>
+        <p class="muted-note">
+            Payment: {{ order.payment_method|upper }} ({{ order.payment_status|replace('_', ' ')|title }}) &middot;
+            Total: <strong>{{ order.grand_total | inr }}</strong>
+        </p>
+        {% if order.tracking_number %}
+            <p><strong>Courier Tracking:</strong> {{ order.courier_name or 'Courier' }} — {{ order.tracking_number }}</p>
+        {% endif %}
+        {% set addr = order.shipping_address_snapshot or {} %}
+        {% set addr_parts = [addr.get('address_line1'), addr.get('address_line2'), addr.get('city'), addr.get('state')] | select | list %}
+        {% if addr_parts or addr.get('pincode') %}
+            <p class="muted-note">
+                <strong>Shipping Address:</strong>
+                {{ addr_parts | join(', ') }}{% if addr.get('pincode') %} — {{ addr.get('pincode') }}{% endif %}
+            </p>
+        {% endif %}
+
+        <h3>Items Ordered</h3>
+        <div class="summary-rows">
+            {% for item in order.order_items or [] %}
+            <div><span>{{ item.product_name }} ({{ item.size_label }}) &times; {{ item.quantity }}</span><strong>{{ item.line_total | inr }}</strong></div>
+            {% endfor %}
+        </div>
+
+        {% if order.shipment_events %}
+        <h3>Timeline</h3>
+        <ul class="admin-detail-list">
+            {% for ev in order.shipment_events %}
+            <li><strong>{{ ev.status|title }}</strong> — {{ ev.note or 'Updated' }} <small>{{ (ev.created_at or '')[:16] }}</small></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,1 @@
+"""Coupons validation API blueprint."""

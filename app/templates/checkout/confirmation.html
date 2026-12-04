@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Order Confirmed — {{ order.order_number }} | AUTOFRAG{% endblock %}
+{% block content %}
+<section class="container page-narrow">
+    <div class="card-panel confirmation-card">
+        <span class="eyebrow">Order Confirmed</span>
+        <h1>Thank You, {{ order.customer_name }}</h1>
+        <p>Your order <strong>{{ order.order_number }}</strong> has been recorded with status <strong>{{ order.status|title }}</strong> ({{ order.payment_status|replace('_', ' ')|title }}).</p>
+        {% set addr = order.shipping_address_snapshot or {} %}
+        {% set addr_parts = [addr.get('address_line1'), addr.get('address_line2'), addr.get('city'), addr.get('state')] | select | list %}
+        {% if addr_parts or addr.get('pincode') %}
+        <p class="muted-note">
+            <strong>Shipping To:</strong>
+            {{ addr_parts | join(', ') }}{% if addr.get('pincode') %} — {{ addr.get('pincode') }}{% endif %}
+        </p>
+        {% endif %}
+
+        <div class="summary-rows">
+            {% for item in order.order_items %}
+            <div><span>{{ item.product_name }} ({{ item.size_label }}) &times; {{ item.quantity }}</span><strong>{{ item.line_total | inr }}</strong></div>
+            {% endfor %}
+            <hr>
+            <div><span>Subtotal</span><strong>{{ order.subtotal | inr }}</strong></div>
+            {% if order.discount_total > 0 %}<div><span>Discount</span><strong>-{{ order.discount_total | inr }}</strong></div>{% endif %}
+            <div><span>Shipping</span><strong>{{ order.shipping_fee | inr }}</strong></div>
+            <div><span>Tax</span><strong>{{ order.tax_total | inr }}</strong></div>
+            <div class="total-row"><span>Total Paid / Due</span><strong>{{ order.grand_total | inr }}</strong></div>
+        </div>
+
+        <div class="hero-actions">
+            <a href="{{ url_for('store.shop') }}" class="btn-primary">Continue Exploring</a>
+            <a href="{{ url_for('store.track_order', order_number=order.order_number) }}" class="btn-secondary">Track Order</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Shop All Fragrances — AUTOFRAG{% endblock %}
+{% block content %}
+<div class="shop-header">
+    <span class="eyebrow">AUTOFRAG Catalogue</span>
+    <h1>Shop Fragrances</h1>
+    <p>Filter by collection, fragrance family, individual note, bottle size, and availability.</p>
+    <div class="filters">
+        <a href="{{ url_for('store.shop') }}" class="{% if not active_gender %}active{% endif %}">All</a>
+        <a href="{{ url_for('store.shop', gender='women') }}" class="{% if active_gender == 'women' %}active{% endif %}">Women</a>
+        <a href="{{ url_for('store.shop', gender='men') }}" class="{% if active_gender == 'men' %}active{% endif %}">Men</a>
+        <a href="{{ url_for('store.shop', gender='unisex') }}" class="{% if active_gender == 'unisex' %}active{% endif %}">Unisex</a>
+        <a href="{{ url_for('store.shop', category='discovery-sets') }}" class="{% if filters.category == 'discovery-sets' %}active{% endif %}">Discovery Sets</a>
+    </div>
+</div>
+
+<section class="shop-toolbar container">
+    <form method="get" action="{{ url_for('store.shop') }}" class="shop-filter-form">
+        <div class="shop-filter-top">
+            <input type="search" name="q" value="{{ filters.q }}" class="shop-search-input" placeholder="Search fragrances or notes (e.g. Saffron, Oud, Citrus)..." aria-label="Search fragrances or notes">
+            <select name="sort" aria-label="Sort products">
+                <option value="featured" {% if filters.sort == 'featured' %}selected{% endif %}>Sort: Featured</option>
+                <option value="popularity" {% if filters.sort == 'popularity' %}selected{% endif %}>Sort: Popularity</option>
+                <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Sort: Newest</option>
+                <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+                <option value="price_desc" {% if filters.sort == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+                <option value="rating" {% if filters.sort == 'rating' %}selected{% endif %}>Highest Rated</option>
+            </select>
+            <label class="checkbox-inline">
+                <input type="checkbox" name="in_stock" value="1" {% if filters.in_stock %}checked{% endif %}> In Stock Only
+            </label>
+            <button type="submit" class="btn-primary">Apply</button>
+            <a href="{{ url_for('store.shop') }}" class="btn-secondary">Reset</a>
+        </div>
+        <div class="shop-filter-facets">
+            <select name="category" aria-label="Category filter">
+                <option value="">All Categories</option>
+                {% for cat in facets.categories %}
+                    <option value="{{ cat.slug }}" {% if filters.category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="family" aria-label="Fragrance family filter">
+                <option value="">All Families</option>
+                {% for fam in facets.families %}
+                    <option value="{{ fam }}" {% if filters.family|lower == fam|lower %}selected{% endif %}>{{ fam }}</option>
+                {% endfor %}
+            </select>
+            <select name="note" aria-label="Note filter">
+                <option value="">Any Note</option>
+                {% for n in facets.notes %}
+                    <option value="{{ n.slug }}" {% if filters.note|lower == n.slug|lower %}selected{% endif %}>{{ n.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="size_ml" aria-label="Size filter">
+                <option value="">All Sizes</option>
+                {% for s in facets.sizes %}
+                    <option value="{{ s.size_ml }}" {% if filters.size_ml == s.size_ml|string %}selected{% endif %}>{{ s.size_label }}</option>
+                {% endfor %}
+            </select>
+            <input type="number" name="min_price" value="{{ filters.min_price }}" placeholder="Min ₹" min="0" aria-label="Minimum price in INR">
+            <input type="number" name="max_price" value="{{ filters.max_price }}" placeholder="Max ₹" min="0" aria-label="Maximum price in INR">
+        </div>
+    </form>
+    <p class="results-count">Showing {{ products|length }} of {{ pagination.total }} fragrances</p>
+</section>
+
+{% if products %}
+    <div class="product-grid">
+        {% for p in products %}
+            {% include 'partials/_product_card.html' %}
+        {% endfor %}
+    </div>
+    {% if pagination.total_pages > 1 %}
+    <nav class="pagination container" aria-label="Catalogue pagination">
+        {% for pnum in range(1, pagination.total_pages + 1) %}
+            <a href="{{ url_for('store.shop', page=pnum, q=filters.q, gender=filters.gender, category=filters.category, collection=filters.collection, family=filters.family, note=filters.note, size_ml=filters.size_ml, min_price=filters.min_price, max_price=filters.max_price, in_stock=('1' if filters.in_stock else None), sort=filters.sort) }}"
+               class="page-link {% if pnum == pagination.page %}active{% endif %}"
+               {% if pnum == pagination.page %}aria-current="page"{% endif %}>{{ pnum }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+{% else %}
+    <div class="empty-state container">
+        <h3>No fragrances matched your filters</h3>
+        <p>Try clearing one or more filters, or let our Fragrance Finder recommend a scent.</p>
+        <div class="hero-actions">
+            <a href="{{ url_for('store.shop') }}" class="btn-secondary">Reset Filters</a>
+            <a href="{{ url_for('store.fragrance_finder') }}" class="btn-primary">Fragrance Finder</a>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

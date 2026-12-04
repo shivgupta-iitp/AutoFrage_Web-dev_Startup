@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ policy.title }} — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="shop-header">
+    <span class="eyebrow">Legal &amp; Compliance</span>
+    <h1>{{ policy.title }}</h1>
+    <p>{{ policy.summary }}</p>
+</section>
+<section class="container page-narrow">
+    <div class="card-panel editorial-prose">
+        {% if custom_policy_body %}
+            {% for para in custom_policy_body.split('\n\n') %}
+                {% if para.strip() %}<p>{{ para.strip() }}</p>{% endif %}
+            {% endfor %}
+        {% elif policy_slug == 'shipping' %}
+            <h2>Serviceability &amp; Perfume Transport Compliance</h2>
+            <p>Alcohol-based fine fragrances are regulated for transport. Before activating live courier routes, AUTOFRAG verifies manufacturer Safety Data Sheets (SDS), UN transport classification, and approved surface-courier packaging requirements.</p>
+            <p><strong>Standard Shipping Fee:</strong> {{ commerce_rules.get('shipping_fee', 99) | inr }} (complimentary above {{ commerce_rules.get('free_shipping_threshold', 1999) | inr }}).</p>
+            <p><strong>Estimated Delivery:</strong> {{ commerce_rules.get('estimated_delivery_days') }}</p>
+        {% elif policy_slug == 'returns' %}
+            <h2>Returns &amp; Damaged Deliveries</h2>
+            <p>For hygiene and product integrity reasons, opened or used fragrance bottles cannot be returned. If an item arrives damaged, leaking, or incorrect, notify support within 48 hours of delivery with order number and photos for replacement or refund.</p>
+        {% elif policy_slug == 'cancellation' %}
+            <h2>Order Cancellation</h2>
+            <p>Orders may be cancelled prior to dispatch by contacting support with your order number. Once handed over to the courier, cancellation is treated under our return/refusal rules.</p>
+        {% elif policy_slug == 'privacy' %}
+            <h2>Personal Data Protection (DPDP Act, 2023)</h2>
+            <p>AUTOFRAG collects only personal data necessary to fulfill orders, verify payments, maintain customer accounts, and send marketing communications where you have explicitly consented. You may request access, correction, or erasure of your data via our Grievance Officer or Contact form.</p>
+        {% elif policy_slug == 'grievance' %}
+            <h2>Grievance Redressal Mechanism</h2>
+            <p>In accordance with the Consumer Protection (E-Commerce) Rules, please direct consumer complaints or data grievances to:</p>
+            <ul>
+                <li><strong>Legal Entity:</strong> {{ grievance.get('company_legal_name') }}</li>
+                <li><strong>Grievance Officer:</strong> {{ grievance.get('officer_name') }}</li>
+                <li><strong>Email:</strong> {{ grievance.get('email') }}</li>
+                <li><strong>Phone:</strong> {{ grievance.get('phone') }}</li>
+                <li><strong>Address:</strong> {{ grievance.get('address') }}</li>
+            </ul>
+            <p>{{ grievance.get('response_sla') }}</p>
+        {% else %}
+            <h2>Terms &amp; Conditions</h2>
+            <p>All prices are listed in Indian Rupees (INR). Orders are confirmed only upon verified payment authorization (or explicit COD confirmation where enabled). All legal/tax disclosures should be reviewed by qualified Indian counsel prior to commercial launch.</p>
+        {% endif %}
+        <p class="muted-note"><em>Launch Notice: Have qualified legal and accounting counsel review and customize final policy text, GSTIN, Legal Metrology declarations, and Cosmetics Rules labelling before live launch.</em></p>
+    </div>
+</section>
+{% endblock %}
