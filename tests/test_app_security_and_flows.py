@@ -680,6 +680,54 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertEqual(pub_after.status_code, 200)
         self.assertEqual(len(pub_after.get_json()['data']), 1)
 
+    def test_collections_index_guest_review_and_admin_archive_coupon_delete(self):
+        # /collections index redirects cleanly instead of 404
+        col_resp = self.client.get('/collections')
+        self.assertEqual(col_resp.status_code, 302)
+        self.assertTrue(col_resp.headers['Location'].endswith('/shop'))
+
+        # Guest review submission enters pending moderation
+        rev_post = self.client.post('/api/v1/products/prod-1/reviews', json={
+            'reviewer_name': 'Ananya QA',
+            'reviewer_email': 'ananya.qa@example.com',
+            'rating': 5,
+            'title': 'Rich saffron drydown',
+            'body': 'Lasts over eight hours on skin and feels refined.',
+        })
+        self.assertEqual(rev_post.status_code, 201)
+        self.assertEqual(rev_post.get_json()['data']['status'], 'pending')
+
+        # Duplicate guest review from same email is rejected
+        rev_dup = self.client.post('/api/v1/products/prod-1/reviews', json={
+            'reviewer_name': 'Ananya QA',
+            'reviewer_email': 'ananya.qa@example.com',
+            'rating': 4,
+            'body': 'Trying to submit a duplicate review here.',
+        })
+        self.assertEqual(rev_dup.status_code, 422)
+
+        # Admin product archive & permanent delete + coupon delete + newsletter list
+        self.db.tables['admin_roles'].append({'user_id': 'admin-1', 'role': 'super_admin'})
+        with self.client.session_transaction() as sess:
+            sess['test_user'] = {'id': 'admin-1', 'email': 'admin@example.com'}
+
+        arch_resp = self.client.delete('/api/v1/admin/products/prod-1')
+        self.assertEqual(arch_resp.status_code, 200)
+        prod_row = next(p for p in self.db.tables['products'] if p['id'] == 'prod-1')
+        self.assertTrue(prod_row['is_archived'])
+        self.assertFalse(prod_row['is_published'])
+
+        perm_resp = self.client.delete('/api/v1/admin/products/prod-1?permanent=1')
+        self.assertEqual(perm_resp.status_code, 200)
+        self.assertFalse(any(p['id'] == 'prod-1' for p in self.db.tables['products']))
+
+        coup_del = self.client.delete('/api/v1/admin/coupons/coup-1')
+        self.assertEqual(coup_del.status_code, 200)
+        self.assertFalse(any(c['id'] == 'coup-1' for c in self.db.tables['coupons']))
+
+        news_list = self.client.get('/api/v1/admin/newsletter')
+        self.assertEqual(news_list.status_code, 200)
+
 
 if __name__ == '__main__':
     unittest.main()

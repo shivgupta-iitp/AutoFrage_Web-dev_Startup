@@ -16,7 +16,9 @@
         <button type="button" class="tab-btn" data-tab="coupons">Coupons</button>
         <button type="button" class="tab-btn" data-tab="reviews">Reviews</button>
         <button type="button" class="tab-btn" data-tab="customers">Customers</button>
+        <button type="button" class="tab-btn" data-tab="newsletter">Newsletter</button>
         <button type="button" class="tab-btn" data-tab="cms">CMS &amp; Settings</button>
+        <button type="button" class="tab-btn" data-tab="audit">Audit Logs</button>
     </div>
 </section>
 
@@ -99,12 +101,25 @@
         </form>
 
         <div class="card-panel">
-            <h3>Catalogue, Variants &amp; Gallery</h3>
+            <div class="admin-toolbar">
+                <h3>Catalogue, Variants &amp; Gallery</h3>
+                <div class="admin-filter-row">
+                    <input type="search" id="admin-product-search" placeholder="Search name, slug, or family...">
+                    <select id="admin-product-status-filter">
+                        <option value="active">Active (Published &amp; Draft)</option>
+                        <option value="all">All Statuses</option>
+                        <option value="published">Published</option>
+                        <option value="draft">Draft</option>
+                        <option value="archived">Archived</option>
+                    </select>
+                </div>
+            </div>
             <div class="table-wrap">
                 <table class="admin-table">
                     <thead><tr><th>Fragrance</th><th>Status</th><th>Variants &amp; Stock</th><th>Images</th><th>Actions</th></tr></thead>
                     <tbody>
                         {% for p in products %}
+                        {% set prod_status = 'archived' if p.is_archived else ('published' if p.is_published else 'draft') %}
                         {% set prod_payload = {
                             'id': p.get('id', ''),
                             'name': p.get('name', ''),
@@ -134,13 +149,13 @@
                             'is_perfume_of_month': true if p.get('is_perfume_of_month') else false,
                             'note_ids_by_layer': p.get('note_ids_by_layer') or {'top': [], 'heart': [], 'base': []}
                         } %}
-                        <tr>
+                        <tr data-product-row data-product-name="{{ (p.name ~ ' ' ~ p.slug ~ ' ' ~ (p.fragrance_family or ''))|lower }}" data-product-status="{{ prod_status }}"{% if prod_status == 'archived' %} hidden{% endif %}>
                             <td>
                                 <strong>{{ p.name }}</strong><br>
                                 <small>{{ p.slug }} &middot; {{ p.fragrance_family }}</small>
                             </td>
                             <td>
-                                <span>{{ 'Published' if p.is_published else 'Draft' }}</span>
+                                <span>{{ 'Archived' if p.is_archived else ('Published' if p.is_published else 'Draft') }}</span>
                                 {% if p.is_featured %}<br><small>Featured</small>{% endif %}
                                 {% if p.is_best_seller %}<br><small>Best Seller</small>{% endif %}
                             </td>
@@ -282,9 +297,12 @@
                             <td>{{ (c.expires_at or '—')[:10] }}</td>
                             <td>{{ 'Active' if c.is_active else 'Disabled' }}</td>
                             <td>
-                                <button type="button" class="btn-secondary xs" data-toggle-coupon="{{ c.id }}" data-next="{{ 'false' if c.is_active else 'true' }}">
-                                    {{ 'Disable' if c.is_active else 'Enable' }}
-                                </button>
+                                <div class="admin-action-stack">
+                                    <button type="button" class="btn-secondary xs" data-toggle-coupon="{{ c.id }}" data-next="{{ 'false' if c.is_active else 'true' }}">
+                                        {{ 'Disable' if c.is_active else 'Enable' }}
+                                    </button>
+                                    <button type="button" class="link-btn" data-delete-coupon="{{ c.id }}">Delete</button>
+                                </div>
                             </td>
                         </tr>
                         {% endfor %}
@@ -305,7 +323,11 @@
                         {% for r in reviews %}
                         <tr>
                             <td>{{ r.products.name if r.products else '' }}</td>
-                            <td>{{ r.profiles.full_name if r.profiles else '' }}<br>{% if r.is_verified_purchase %}<small>Verified</small>{% endif %}</td>
+                            <td>
+                                {{ (r.profiles.full_name if r.profiles else '') or r.reviewer_name or 'Customer' }}
+                                {% if r.reviewer_email %}<br><small>{{ r.reviewer_email }}</small>{% endif %}
+                                {% if r.is_verified_purchase %}<br><small>Verified</small>{% endif %}
+                            </td>
                             <td>{{ r.rating }}/5</td>
                             <td><strong>{{ r.title }}</strong><br>{{ r.body }}</td>
                             <td>{{ r.status }}</td>
@@ -314,6 +336,8 @@
                                 <button type="button" class="btn-secondary xs" data-mod-review="{{ r.id }}" data-status="rejected">Reject</button>
                             </td>
                         </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="muted-note">No customer reviews have been submitted yet.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -355,7 +379,7 @@
                 <label>Highlight CTA<input type="text" name="highlight" value="{{ ann.get('highlight', '') }}"></label>
                 <label>Link<input type="text" name="link" value="{{ ann.get('link', '/shop') }}"></label>
             </div>
-            <label class="checkbox-inline"><input type="checkbox" name="enabled" value="1" {% if ann.get('enabled', True) %}checked{% endif %}> Enabled</label>
+            <label class="checkbox-inline" style="margin-bottom:0.9rem;"><input type="checkbox" name="enabled" value="1" {% if ann.get('enabled', True) %}checked{% endif %}> Enabled</label>
             <button type="submit" class="btn-primary">Save Announcement</button>
         </form>
 
@@ -489,6 +513,55 @@
             </div>
         </div>
     </div>
+
+    <!-- NEWSLETTER -->
+    <div class="admin-panel" data-panel="newsletter">
+        <div class="card-panel">
+            <h3>Newsletter Subscribers ({{ newsletter_subscribers|length }})</h3>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Email</th><th>Source</th><th>Status</th><th>Subscribed</th></tr></thead>
+                    <tbody>
+                        {% for sub in newsletter_subscribers %}
+                        <tr>
+                            <td>{{ sub.email }}</td>
+                            <td>{{ sub.source or 'storefront' }}</td>
+                            <td>{{ sub.status or 'subscribed' }}</td>
+                            <td>{{ (sub.created_at or '')[:10] }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="muted-note">No newsletter subscribers yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUDIT LOGS -->
+    <div class="admin-panel" data-panel="audit">
+        <div class="card-panel">
+            <h3>Admin Audit Logs</h3>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Timestamp</th><th>Action</th><th>Entity</th><th>Details</th><th>IP</th></tr></thead>
+                    <tbody>
+                        {% for log in audit_logs %}
+                        <tr>
+                            <td>{{ (log.created_at or '')[:19]|replace('T', ' ') }}</td>
+                            <td><strong>{{ log.action }}</strong></td>
+                            <td>{{ log.entity_type }}{% if log.entity_id %}<br><small>{{ log.entity_id }}</small>{% endif %}</td>
+                            <td><small>{{ log.metadata or {} }}</small></td>
+                            <td>{{ log.ip_address or '—' }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="muted-note">No audit events recorded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </section>
 
 <!-- Admin Modal: Edit Product -->
@@ -554,6 +627,7 @@
             <div class="admin-modal-actions">
                 <button type="submit" class="btn-primary">Save Changes</button>
                 <button type="button" id="admin-archive-product-btn" class="btn-secondary">Archive Product</button>
+                <button type="button" id="admin-delete-product-btn" class="link-btn" style="color:#b91c1c;">Delete Permanently</button>
             </div>
         </form>
     </div>

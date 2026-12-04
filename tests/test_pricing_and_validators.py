@@ -129,6 +129,32 @@ class PricingAndValidationTests(unittest.TestCase):
         self.assertTrue(verify_razorpay_webhook_signature(body, wh_sig, wh_secret))
         self.assertFalse(verify_razorpay_webhook_signature(body, 'bad', wh_secret))
 
+    def test_env_commerce_defaults_apply_when_db_not_overridden(self):
+        from app import create_app
+        from app.services.content_service import get_public_site_settings
+        from app.utils.cache import storefront_cache
+        from tests.fake_supabase import FakeSupabase
+
+        db = FakeSupabase()
+        app = create_app('testing', config_overrides={
+            'DEFAULT_GST_RATE': 0.12,
+            'DEFAULT_SHIPPING_FEE': 149.0,
+            'FREE_SHIPPING_THRESHOLD': 2500.0,
+            'COD_ENABLED': False,
+            'COD_MAX_ORDER_AMOUNT': 3000.0,
+        })
+        app.extensions['supabase_admin'] = db
+        app.extensions['supabase_anon'] = db
+        storefront_cache.invalidate()
+
+        with app.app_context():
+            rules = get_public_site_settings()['commerce_rules']
+            self.assertEqual(rules['gst_rate'], 0.12)
+            self.assertEqual(rules['shipping_fee'], 149.0)
+            self.assertEqual(rules['free_shipping_threshold'], 2500.0)
+            self.assertFalse(rules['cod_enabled'])
+            self.assertEqual(rules['cod_max_amount'], 3000.0)
+
 
 if __name__ == '__main__':
     unittest.main()

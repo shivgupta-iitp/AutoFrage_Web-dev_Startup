@@ -5,7 +5,7 @@
     <div class="card-panel confirmation-card">
         <span class="eyebrow">Order Confirmed</span>
         <h1>Thank You, {{ order.customer_name }}</h1>
-        <p>Your order <strong>{{ order.order_number }}</strong> has been recorded with status <strong>{{ order.status|title }}</strong> ({{ order.payment_status|replace('_', ' ')|title }}).</p>
+        <p>Your order <strong>{{ order.order_number }}</strong> has been recorded with status <strong>{{ order.status|title }}</strong> ({{ order.payment_status|replace('_', ' ')|title|replace('Cod ', 'COD ') }}).</p>
         {% set addr = order.shipping_address_snapshot or {} %}
         {% set addr_parts = [addr.get('address_line1'), addr.get('address_line2'), addr.get('city'), addr.get('state')] | select | list %}
         {% if addr_parts or addr.get('pincode') %}

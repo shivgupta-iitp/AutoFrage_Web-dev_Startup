@@ -25,8 +25,51 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Inline client-side validation for mobile and PIN
+    const phoneInput = form.querySelector('input[name="phone"]');
+    const pinInput = form.querySelector('input[name="pincode"]');
+    const phoneErr = form.querySelector('[data-field-error="phone"]');
+    const pinErr = form.querySelector('[data-field-error="pincode"]');
+
+    function validatePhoneField() {
+        if (!phoneInput) return true;
+        const raw = phoneInput.value.trim();
+        const digits = raw.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+        const msg = /^[6-9]\d{9}$/.test(digits) ? '' : 'Enter a valid 10-digit Indian mobile number.';
+        phoneInput.setCustomValidity(msg);
+        if (phoneErr) {
+            phoneErr.textContent = msg;
+            phoneErr.hidden = !msg || !raw;
+        }
+        return !msg;
+    }
+
+    function validatePinField() {
+        if (!pinInput) return true;
+        const raw = pinInput.value.trim();
+        const msg = /^[1-9]\d{5}$/.test(raw) ? '' : 'Enter a valid 6-digit Indian PIN code.';
+        pinInput.setCustomValidity(msg);
+        if (pinErr) {
+            pinErr.textContent = msg;
+            pinErr.hidden = !msg || !raw;
+        }
+        return !msg;
+    }
+
+    if (phoneInput) {
+        phoneInput.addEventListener('input', validatePhoneField);
+        phoneInput.addEventListener('blur', validatePhoneField);
+    }
+    if (pinInput) {
+        pinInput.addEventListener('input', validatePinField);
+        pinInput.addEventListener('blur', validatePinField);
+    }
+
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        validatePhoneField();
+        validatePinField();
+        if (!form.reportValidity()) return;
         const btn = document.getElementById('place-order-btn');
         btn.disabled = true;
 

@@ -37,7 +37,7 @@
         <aside class="cart-summary-card">
             <h3>Order Summary</h3>
             <form id="cart-coupon-form" class="coupon-form">
-                <input type="text" name="code" value="{{ cart.applied_coupon.code if cart.applied_coupon else '' }}" placeholder="Coupon code (e.g. WELCOME10)" aria-label="Coupon code">
+                <input type="text" name="code" value="{{ cart.applied_coupon.code if cart.applied_coupon else '' }}" placeholder="Enter coupon code" aria-label="Coupon code">
                 <button type="submit" class="btn-secondary">Apply</button>
             </form>
             <div style="margin-bottom:0.6rem;">

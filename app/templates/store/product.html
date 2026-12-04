@@ -225,6 +225,43 @@
     {% else %}
     <p class="section-subtitle">No verified customer reviews have been published for this fragrance yet.</p>
     {% endif %}
+
+    <div class="pdp-review-form-wrap" style="margin-top:2rem;">
+        <button type="button" class="btn-secondary" id="pdp-toggle-review-form" aria-expanded="false" aria-controls="pdp-review-form">Write a Review</button>
+        <form id="pdp-review-form" class="card-panel" style="margin-top:1rem; max-width:640px;" hidden>
+            <h3>Share Your Experience</h3>
+            <div class="form-row">
+                <label>Your Name
+                    <input type="text" name="reviewer_name" required minlength="2" maxlength="80" placeholder="e.g. Ananya Sharma">
+                </label>
+                <label>Email Address
+                    <input type="email" name="reviewer_email" required placeholder="you@example.com">
+                </label>
+            </div>
+            <div class="form-row">
+                <label>Rating
+                    <select name="rating" required>
+                        <option value="5">5 — Exceptional</option>
+                        <option value="4">4 — Very Good</option>
+                        <option value="3">3 — Good</option>
+                        <option value="2">2 — Fair</option>
+                        <option value="1">1 — Poor</option>
+                    </select>
+                </label>
+                <label>Order Number (Optional, for Verified badge)
+                    <input type="text" name="order_number" placeholder="AF-YYYYMMDD-XXXXXX">
+                </label>
+            </div>
+            <label>Review Headline (Optional)
+                <input type="text" name="title" maxlength="120" placeholder="Memorable dry-down...">
+            </label>
+            <label>Your Review
+                <textarea name="body" rows="3" required minlength="10" maxlength="1500" placeholder="Share longevity, projection, and how the scent evolved on your skin..."></textarea>
+            </label>
+            <p id="pdp-review-feedback" class="muted-note" hidden></p>
+            <button type="submit" class="btn-primary">Submit Review</button>
+        </form>
+    </div>
 </section>
 
 {% if product.related_products %}

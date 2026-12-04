@@ -204,4 +204,59 @@ document.addEventListener('DOMContentLoaded', () => {
             // Ignore storage or network errors
         }
     })();
+
+    // Customer review submission
+    const toggleRevBtn = document.getElementById('pdp-toggle-review-form');
+    const revForm = document.getElementById('pdp-review-form');
+    const revFeedback = document.getElementById('pdp-review-feedback');
+    if (toggleRevBtn && revForm) {
+        toggleRevBtn.addEventListener('click', () => {
+            const isHidden = revForm.hasAttribute('hidden');
+            if (isHidden) {
+                revForm.removeAttribute('hidden');
+                toggleRevBtn.setAttribute('aria-expanded', 'true');
+            } else {
+                revForm.setAttribute('hidden', '');
+                toggleRevBtn.setAttribute('aria-expanded', 'false');
+            }
+        });
+        revForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const productId = root.dataset.productId;
+            if (!productId) return;
+            const submitBtn = revForm.querySelector('button[type="submit"]');
+            if (submitBtn) submitBtn.disabled = true;
+            if (revFeedback) revFeedback.hidden = true;
+            const fd = new FormData(revForm);
+            try {
+                const res = await apiFetch(`/api/v1/products/${encodeURIComponent(productId)}/reviews`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        reviewer_name: fd.get('reviewer_name'),
+                        reviewer_email: fd.get('reviewer_email'),
+                        rating: Number(fd.get('rating')),
+                        order_number: fd.get('order_number'),
+                        title: fd.get('title'),
+                        body: fd.get('body'),
+                    }),
+                });
+                revForm.reset();
+                if (revFeedback) {
+                    revFeedback.textContent = res.message || 'Thank you! Your review has been submitted for moderation.';
+                    revFeedback.className = 'pin-ok';
+                    revFeedback.hidden = false;
+                }
+                showToast(res.message || 'Review submitted for moderation', 'success');
+            } catch (err) {
+                if (revFeedback) {
+                    revFeedback.textContent = err.message;
+                    revFeedback.className = 'pin-err';
+                    revFeedback.hidden = false;
+                }
+                showToast(err.message, 'error');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        });
+    }
 });

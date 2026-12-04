@@ -29,7 +29,7 @@
         <span class="eyebrow">Order {{ order.order_number }}</span>
         <h2>Status: {{ order.status|title }}</h2>
         <p class="muted-note">
-            Payment: {{ order.payment_method|upper }} ({{ order.payment_status|replace('_', ' ')|title }}) &middot;
+            Payment: {{ order.payment_method|upper }} ({{ order.payment_status|replace('_', ' ')|title|replace('Cod ', 'COD ') }}) &middot;
             Total: <strong>{{ order.grand_total | inr }}</strong>
         </p>
         {% if order.tracking_number %}
@@ -55,7 +55,7 @@
         <h3>Timeline</h3>
         <ul class="admin-detail-list">
             {% for ev in order.shipment_events %}
-            <li><strong>{{ ev.status|title }}</strong> — {{ ev.note or 'Updated' }} <small>{{ (ev.created_at or '')[:16] }}</small></li>
+            <li><strong>{{ ev.status|title }}</strong> — {{ ev.note or 'Updated' }} {% if ev.created_at %}<small>{{ (ev.created_at or '')[:16]|replace('T', ' ') }} UTC</small>{% endif %}</li>
             {% endfor %}
         </ul>
         {% endif %}

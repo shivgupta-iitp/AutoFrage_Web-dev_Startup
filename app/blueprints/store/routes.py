@@ -103,6 +103,11 @@ def shop():
     )
 
 
+@store_bp.route('/collections')
+def collections_index():
+    return redirect(url_for('store.shop'))
+
+
 @store_bp.route('/collections/<slug>')
 def collection_detail(slug):
     facets = list_filter_facets()
@@ -158,25 +163,28 @@ def track_order():
                 error_message = 'Please enter a valid email address or 10-digit Indian mobile number.'
 
             if not error_message:
-                sb = get_supabase_admin()
-                res = (
-                    sb.table('orders')
-                    .select('*, order_items(*), shipment_events(*), payments(*)')
-                    .eq('order_number', order_number)
-                    .limit(1)
-                    .execute()
-                )
-                candidate = res.data[0] if res.data else None
-                matched = False
-                if candidate:
-                    if norm_email and str(candidate.get('guest_email') or '').strip().lower() == norm_email:
-                        matched = True
-                    elif norm_phone and str(candidate.get('customer_phone') or '').strip() == norm_phone:
-                        matched = True
-                if matched:
-                    order = candidate
-                else:
-                    error_message = 'No matching order was found for that order number and contact detail.'
+                try:
+                    sb = get_supabase_admin()
+                    res = (
+                        sb.table('orders')
+                        .select('*, order_items(*), shipment_events(*), payments(*)')
+                        .eq('order_number', order_number)
+                        .limit(1)
+                        .execute()
+                    )
+                    candidate = res.data[0] if res.data else None
+                    matched = False
+                    if candidate:
+                        if norm_email and str(candidate.get('guest_email') or '').strip().lower() == norm_email:
+                            matched = True
+                        elif norm_phone and str(candidate.get('customer_phone') or '').strip() == norm_phone:
+                            matched = True
+                    if matched:
+                        order = candidate
+                    else:
+                        error_message = 'No matching order was found for that order number and contact detail.'
+                except Exception:
+                    error_message = 'Unable to look up orders right now. Please try again shortly.'
 
     return render_template(
         'store/track_order.html',

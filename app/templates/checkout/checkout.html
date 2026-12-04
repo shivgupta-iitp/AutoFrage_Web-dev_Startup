@@ -21,10 +21,12 @@
             </div>
             <div class="form-row">
                 <label>10-Digit Indian Mobile Number
-                    <input type="tel" name="phone" placeholder="+91 9876543210" required>
+                    <input type="tel" name="phone" pattern="(?:\+?91[\-\s]?)?[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="+91 9876543210" required>
+                    <small class="field-error" data-field-error="phone" hidden></small>
                 </label>
                 <label>6-Digit PIN Code
-                    <input type="text" name="pincode" pattern="[1-9][0-9]{5}" maxlength="6" placeholder="400001" required>
+                    <input type="text" name="pincode" pattern="[1-9][0-9]{5}" maxlength="6" title="Enter a valid 6-digit Indian PIN code" placeholder="400001" required>
+                    <small class="field-error" data-field-error="pincode" hidden></small>
                 </label>
             </div>
             <label>Street Address
@@ -102,7 +104,7 @@
         </div>
 
         <form id="checkout-coupon-form" class="coupon-form">
-            <input type="text" name="code" value="{{ cart.applied_coupon.code if cart.applied_coupon else '' }}" placeholder="Coupon code" aria-label="Coupon code">
+            <input type="text" name="code" value="{{ cart.applied_coupon.code if cart.applied_coupon else '' }}" placeholder="Enter coupon code" aria-label="Coupon code">
             <button type="submit" class="btn-secondary">Apply</button>
         </form>
 

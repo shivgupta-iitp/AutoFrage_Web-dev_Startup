@@ -81,6 +81,7 @@ class MigrationServiceTests(unittest.TestCase):
             '008_fix_legacy_orders_columns.sql',
             '009_fix_legacy_orders_status_check.sql',
             '010_production_hardening.sql',
+            '011_reviews_and_product_archive.sql',
         ])
 
     def test_rejects_placeholder_database_url(self):
@@ -101,7 +102,7 @@ class MigrationServiceTests(unittest.TestCase):
             self.migrations_dir,
             connect_fn=fake_connect,
         )
-        self.assertEqual(len(first['applied']), 10)
+        self.assertEqual(len(first['applied']), 11)
         self.assertEqual(first['skipped'], [])
 
         second = run_migrations(
@@ -110,7 +111,7 @@ class MigrationServiceTests(unittest.TestCase):
             connect_fn=fake_connect,
         )
         self.assertEqual(second['applied'], [])
-        self.assertEqual(len(second['skipped']), 10)
+        self.assertEqual(len(second['skipped']), 11)
 
         status = get_migration_status(
             'postgresql://postgres:realpass@db.your-project-ref.supabase.co:5432/postgres',

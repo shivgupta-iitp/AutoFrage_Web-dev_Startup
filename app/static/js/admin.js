@@ -179,7 +179,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!pid) return;
                 try {
                     await apiFetch(`/api/v1/admin/products/${pid}`, { method: 'DELETE' });
-                    showToast('Product archived/unpublished.', 'success');
+                    showToast('Product archived.', 'success');
+                    closeAllDrawers();
+                    window.location.reload();
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            });
+        }
+
+        const deleteProdBtn = document.getElementById('admin-delete-product-btn');
+        if (deleteProdBtn) {
+            deleteProdBtn.addEventListener('click', async () => {
+                const pid = editProdForm.elements.product_id.value;
+                if (!pid) return;
+                try {
+                    await apiFetch(`/api/v1/admin/products/${pid}?permanent=1`, { method: 'DELETE' });
+                    showToast('Product permanently deleted.', 'success');
                     closeAllDrawers();
                     window.location.reload();
                 } catch (err) {
@@ -188,6 +204,24 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
     }
+
+    // Product search & status filter
+    const prodSearch = document.getElementById('admin-product-search');
+    const prodStatusFilter = document.getElementById('admin-product-status-filter');
+    function filterProducts() {
+        const q = (prodSearch?.value || '').trim().toLowerCase();
+        const st = prodStatusFilter?.value || 'active';
+        document.querySelectorAll('[data-product-row]').forEach((row) => {
+            const nameMatch = !q || (row.dataset.productName || '').includes(q);
+            const rowStatus = row.dataset.productStatus || 'draft';
+            const statusMatch = st === 'all'
+                ? true
+                : (st === 'active' ? rowStatus !== 'archived' : rowStatus === st);
+            row.hidden = !(nameMatch && statusMatch);
+        });
+    }
+    prodSearch?.addEventListener('input', filterProducts);
+    prodStatusFilter?.addEventListener('change', filterProducts);
 
     // Open Add Variant modal
     const variantForm = document.getElementById('admin-add-variant-form');
@@ -516,6 +550,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     method: 'PATCH',
                     body: JSON.stringify({ is_active: btn.dataset.next === 'true' }),
                 });
+                window.location.reload();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-delete-coupon]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            try {
+                await apiFetch(`/api/v1/admin/coupons/${btn.dataset.deleteCoupon}`, {
+                    method: 'DELETE',
+                });
+                showToast('Coupon deleted.', 'success');
                 window.location.reload();
             } catch (err) {
                 showToast(err.message, 'error');

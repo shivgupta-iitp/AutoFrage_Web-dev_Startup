@@ -6,6 +6,9 @@ import { apiFetch, escapeHtml, formatInr } from './api.js';
 export function showToast(message, type = 'info') {
     const container = document.getElementById('toast-container');
     if (!container) return;
+    while (container.children.length >= 3) {
+        container.removeChild(container.firstElementChild);
+    }
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
     toast.setAttribute('role', 'status');
@@ -79,6 +82,10 @@ export function renderCartDrawer(summary) {
 }
 
 export async function refreshCartDrawer() {
+    const body = document.getElementById('cart-drawer-body');
+    if (body && !body.innerHTML.trim()) {
+        body.innerHTML = '<div class="empty-state"><p>Loading your bag...</p></div>';
+    }
     try {
         const res = await apiFetch('/api/v1/cart');
         renderCartDrawer(res.data);

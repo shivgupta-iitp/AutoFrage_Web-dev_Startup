@@ -200,7 +200,7 @@ _ORDER_SELECT = (
 def _compute_overview_metrics(sb, orders=None):
     if orders is None:
         orders = sb.table('orders').select(_ORDER_SELECT).order('created_at', desc=True).execute().data or []
-    products = sb.table('products').select('id, name, is_published').execute().data or []
+    products = sb.table('products').select('*').execute().data or []
     customers = sb.table('profiles').select('id').execute().data or []
     variants = sb.table('product_variants').select('id, sku, size_label, product_id, products(name)').execute().data or []
     inv_rows = sb.table('inventory').select('*').execute().data or []
@@ -226,7 +226,7 @@ def _compute_overview_metrics(sb, orders=None):
     return {
         'total_revenue': total_revenue,
         'total_orders': len(orders),
-        'total_products': len(products),
+        'total_products': len([p for p in products if not p.get('is_archived')]),
         'total_customers': len(customers),
         'average_order_value': aov,
         'pending_orders': sum(1 for o in orders if o.get('status') in {'pending', 'confirmed', 'packed'}),
@@ -274,11 +274,28 @@ def dashboard():
     customers = sb.table('profiles').select('*').order('created_at', desc=True).execute().data or []
     messages = sb.table('contact_messages').select('*').order('created_at', desc=True).limit(100).execute().data or []
     banners = sb.table('homepage_banners').select('*').order('sort_order').execute().data or []
+    try:
+        newsletter_subscribers = sb.table('newsletter_subscribers').select('*').order('created_at', desc=True).limit(200).execute().data or []
+    except Exception:
+        newsletter_subscribers = []
+    try:
+        audit_logs = sb.table('audit_logs').select('*').order('created_at', desc=True).limit(100).execute().data or []
+    except Exception:
+        audit_logs = []
     settings_rows = sb.table('site_settings').select('*').execute().data or []
     settings_map = {k: (dict(v) if isinstance(v, dict) else list(v)) for k, v in DEFAULT_SITE_SETTINGS.items()}
+    rules = settings_map.setdefault('commerce_rules', {})
+    rules['gst_rate'] = current_app.config.get('DEFAULT_GST_RATE', rules.get('gst_rate', 0.18))
+    rules['shipping_fee'] = current_app.config.get('DEFAULT_SHIPPING_FEE', rules.get('shipping_fee', 99))
+    rules['free_shipping_threshold'] = current_app.config.get('FREE_SHIPPING_THRESHOLD', rules.get('free_shipping_threshold', 1999))
+    rules['cod_enabled'] = current_app.config.get('COD_ENABLED', rules.get('cod_enabled', False))
+    rules['cod_max_amount'] = current_app.config.get('COD_MAX_ORDER_AMOUNT', rules.get('cod_max_amount', 5000))
     for r in settings_rows:
         if r.get('key') and r.get('value') is not None:
-            settings_map[r['key']] = r['value']
+            if r['key'] == 'commerce_rules' and isinstance(r['value'], dict):
+                settings_map['commerce_rules'] = {**rules, **r['value']}
+            else:
+                settings_map[r['key']] = r['value']
 
     customer_stats = {}
     for o in all_orders:
@@ -309,6 +326,8 @@ def dashboard():
         customers=customers,
         messages=messages,
         banners=banners,
+        newsletter_subscribers=newsletter_subscribers,
+        audit_logs=audit_logs,
         settings_map=settings_map,
     )
 
@@ -400,11 +419,24 @@ def api_create_product():
 def api_update_or_archive_product(product_id):
     sb = get_supabase_admin()
     if request.method == 'DELETE':
-        res = sb.table('products').update({'is_published': False}).eq('id', product_id).execute()
+        if request.args.get('permanent') in {'1', 'true'}:
+            used = sb.table('order_items').select('id').eq('product_id', product_id).limit(1).execute().data or []
+            if used:
+                raise ValidationError('Cannot permanently delete a product with existing orders; archive it instead.')
+            res = sb.table('products').delete().eq('id', product_id).execute()
+            if not res.data:
+                raise NotFoundError('Product not found.')
+            _audit(sb, 'delete_product', 'products', product_id)
+            return api_ok({}, message='Product permanently deleted.')
+
+        try:
+            res = sb.table('products').update({'is_published': False, 'is_archived': True}).eq('id', product_id).execute()
+        except Exception:
+            res = sb.table('products').update({'is_published': False}).eq('id', product_id).execute()
         if not res.data:
             raise NotFoundError('Product not found.')
         _audit(sb, 'archive_product', 'products', product_id)
-        return api_ok({}, message='Product unpublished/archived.')
+        return api_ok({}, message='Product archived.')
 
     data = request.get_json(silent=True) or {}
     allowed_fields = {
@@ -441,7 +473,13 @@ def api_update_or_archive_product(product_id):
             updates[k] = v
     if not updates:
         raise ValidationError('No valid fields supplied.')
-    res = sb.table('products').update(updates).eq('id', product_id).execute()
+    if updates.get('is_published') is True:
+        updates['is_archived'] = False
+    try:
+        res = sb.table('products').update(updates).eq('id', product_id).execute()
+    except Exception:
+        updates.pop('is_archived', None)
+        res = sb.table('products').update(updates).eq('id', product_id).execute()
     if not res.data:
         raise NotFoundError('Product not found.')
     _audit(sb, 'update_product', 'products', product_id, {'fields': list(updates.keys())})
@@ -842,10 +880,18 @@ def api_create_coupon():
     return api_ok(res.data[0], message='Coupon saved.', status_code=201)
 
 
-@admin_bp.route('/api/v1/admin/coupons/<coupon_id>', methods=['PATCH'])
+@admin_bp.route('/api/v1/admin/coupons/<coupon_id>', methods=['PATCH', 'DELETE'])
 @admin_required({'super_admin', 'manager'})
 @csrf_protect
 def api_update_coupon(coupon_id):
+    sb = get_supabase_admin()
+    if request.method == 'DELETE':
+        res = sb.table('coupons').delete().eq('id', coupon_id).execute()
+        if not res.data:
+            raise NotFoundError('Coupon not found.')
+        _audit(sb, 'delete_coupon', 'coupons', coupon_id)
+        return api_ok({}, message='Coupon deleted.')
+
     data = request.get_json(silent=True) or {}
     updates = {}
     if 'is_active' in data:
@@ -1020,6 +1066,14 @@ def api_update_contact_message(message_id):
         raise NotFoundError('Message not found.')
     _audit(sb, 'update_contact_message', 'contact_messages', message_id, {'status': status})
     return api_ok(res.data[0], message='Message updated.')
+
+
+@admin_bp.route('/api/v1/admin/newsletter', methods=['GET'])
+@admin_required()
+def api_list_newsletter_subscribers():
+    sb = get_supabase_admin()
+    rows = sb.table('newsletter_subscribers').select('*').order('created_at', desc=True).limit(200).execute().data or []
+    return api_ok(rows)
 
 
 @admin_bp.route('/api/v1/admin/audit-logs', methods=['GET'])

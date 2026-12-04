@@ -346,7 +346,7 @@ def get_published_product_by_slug(slug, include_unpublished=False):
     # Fetch approved reviews with reviewer display name
     rev_res = (
         sb.table('reviews')
-        .select('id, rating, title, body, is_verified_purchase, created_at, profiles(full_name)')
+        .select('*, profiles(full_name)')
         .eq('product_id', product['id'])
         .eq('status', 'approved')
         .order('created_at', desc=True)
@@ -362,7 +362,7 @@ def get_published_product_by_slug(slug, include_unpublished=False):
             'body': r['body'],
             'is_verified_purchase': r.get('is_verified_purchase', False),
             'created_at': r.get('created_at'),
-            'author_name': prof.get('full_name') or 'Verified Customer',
+            'author_name': prof.get('full_name') or r.get('reviewer_name') or 'Verified Customer',
         })
     product['reviews'] = reviews
 

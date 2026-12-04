@@ -9,7 +9,7 @@
         {% endif %}
         <button type="button" class="wishlist-fab" data-wishlist-toggle="{{ p.id }}" aria-label="Save {{ p.name }} to wishlist">&#9825;</button>
         <a href="{{ url_for('store.product_detail', slug=p.slug) }}">
-            <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy" width="480" height="600">
+            <img src="{{ p.image_url or url_for('static', filename='images/placeholder-bottle.svg') }}" alt="{{ p.name }}" loading="lazy" width="480" height="600">
         </a>
     </div>
     <div class="product-info">

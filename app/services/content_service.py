@@ -26,11 +26,11 @@ DEFAULT_SITE_SETTINGS = {
         'estimated_delivery_days': '3–6 business days via compliant surface courier (subject to PIN serviceability & SDS courier acceptance)',
     },
     'grievance_officer': {
-        'company_legal_name': 'AUTOFRAG Perfumery (Update Legal Entity Details Before Launch)',
-        'officer_name': 'Grievance Officer (Configure in Admin)',
-        'email': 'grievance@autofrag.example',
+        'company_legal_name': 'AUTOFRAG Perfumery',
+        'officer_name': 'Customer Grievance Desk',
+        'email': 'grievance@autofrag.in',
         'phone': '+91-00000-00000',
-        'address': 'Configure Registered Office Address in Admin Settings',
+        'address': 'Mumbai, Maharashtra, India',
         'response_sla': 'Acknowledgement within 48 hours; resolution within 30 days under Consumer Protection (E-Commerce) Rules.',
     },
     'brand_story': {
@@ -73,24 +73,28 @@ def get_public_site_settings():
         return cached
 
     settings = {k: dict(v) if isinstance(v, dict) else list(v) for k, v in DEFAULT_SITE_SETTINGS.items()}
+    # Apply Flask config (.env) commerce defaults before DB site_settings overrides
+    rules = settings.setdefault('commerce_rules', {})
+    rules['gst_rate'] = current_app.config.get('DEFAULT_GST_RATE', rules.get('gst_rate', 0.18))
+    rules['shipping_fee'] = current_app.config.get('DEFAULT_SHIPPING_FEE', rules.get('shipping_fee', 99))
+    rules['free_shipping_threshold'] = current_app.config.get('FREE_SHIPPING_THRESHOLD', rules.get('free_shipping_threshold', 1999))
+    rules['cod_enabled'] = current_app.config.get('COD_ENABLED', rules.get('cod_enabled', False))
+    rules['cod_max_amount'] = current_app.config.get('COD_MAX_ORDER_AMOUNT', rules.get('cod_max_amount', 5000))
+
     try:
         sb = get_supabase_admin()
         res = sb.table('site_settings').select('key, value').eq('is_public', True).execute()
         for row in res.data or []:
             if row.get('key') and row.get('value') is not None:
-                settings[row['key']] = row['value']
+                if row['key'] == 'commerce_rules' and isinstance(row['value'], dict):
+                    settings['commerce_rules'] = {**rules, **row['value']}
+                else:
+                    settings[row['key']] = row['value']
     except RuntimeError:
         pass
     except Exception as exc:
         logger.warning('Could not load site_settings from Supabase; using defaults: %s', exc)
 
-    # Merge Flask config defaults if commerce_rules isn't customized in DB
-    rules = settings.setdefault('commerce_rules', {})
-    rules.setdefault('gst_rate', current_app.config.get('DEFAULT_GST_RATE', 0.18))
-    rules.setdefault('shipping_fee', current_app.config.get('DEFAULT_SHIPPING_FEE', 99))
-    rules.setdefault('free_shipping_threshold', current_app.config.get('FREE_SHIPPING_THRESHOLD', 1999))
-    rules.setdefault('cod_enabled', current_app.config.get('COD_ENABLED', False))
-    rules.setdefault('cod_max_amount', current_app.config.get('COD_MAX_ORDER_AMOUNT', 5000))
     storefront_cache.set('content:site_settings', settings, ttl=30)
     return settings
 

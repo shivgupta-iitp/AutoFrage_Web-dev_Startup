@@ -1026,17 +1026,18 @@
     color: var(--color-muted);
 }
 
-/* Toasts (bottom-center above mobile sticky bar so nav and cart drawer stay unobstructed) */
+/* Toasts (top-center over header so Cart Drawer and centered forms stay unobstructed) */
 .toast-container {
     position: fixed;
-    bottom: 5.2rem;
-    top: auto;
+    top: 1.1rem;
     left: 50%;
     transform: translateX(-50%);
+    right: auto;
+    bottom: auto;
     z-index: 2200;
     display: grid;
-    gap: 0.55rem;
-    width: min(420px, 90vw);
+    gap: 0.5rem;
+    width: min(380px, calc(100vw - 2rem));
     pointer-events: none;
 }
 
@@ -1136,7 +1137,7 @@
 }
 
 .coupon-form { display: flex; gap: 0.6rem; margin: 1rem 0; }
-.coupon-form input { flex: 1; padding: 0.65rem 0.9rem; border: 1px solid var(--color-border); }
+.coupon-form input { flex: 1; min-width: 0; padding: 0.65rem 0.9rem; border: 1px solid var(--color-border); font-size: 0.88rem; }
 
 .summary-rows { display: grid; gap: 0.7rem; margin: 1.2rem 0; }
 .summary-rows > div { display: flex; justify-content: space-between; }
@@ -1241,10 +1242,15 @@
 .kpi-card { background: var(--color-white); border: 1px solid var(--color-border); padding: 1.3rem; }
 .kpi-card span { display: block; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-muted); }
 .kpi-card strong { font-family: var(--font-serif); font-size: 2rem; }
-.table-wrap { overflow-x: auto; }
-.admin-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 .admin-table th,
-.admin-table td { padding: 0.85rem 0.7rem; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; }
+.admin-table td { padding: 0.72rem 0.55rem; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; }
+.admin-table td { overflow-wrap: break-word; }
+.admin-table .btn-primary.xs,
+.admin-table .btn-secondary.xs,
+.admin-table .link-btn { white-space: nowrap; }
+.field-error { display: block; color: #b91c1c; font-size: 0.78rem; margin-top: 0.25rem; }
 .btn-primary.xs,
 .btn-secondary.xs { min-height: 32px; padding: 0.4rem 0.8rem; font-size: 0.68rem; }
 .inv-inline-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.4rem; }
