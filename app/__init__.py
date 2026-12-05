@@ -70,6 +70,15 @@ def create_app(config_name=None, config_overrides=None):
         for r in rows:
             print(f"[{'APPLIED' if r['applied'] else 'PENDING'}] {r['filename']} ({r['applied_at'] or '-'})")
 
+    @app.url_defaults
+    def _add_static_cache_buster(endpoint, values):
+        if endpoint == 'static' and 'filename' in values and 'v' not in values:
+            filename = str(values['filename'] or '')
+            if filename.endswith(('.css', '.js')) and app.static_folder:
+                file_path = os.path.join(app.static_folder, filename)
+                if os.path.isfile(file_path):
+                    values['v'] = int(os.path.getmtime(file_path))
+
     @app.before_request
     def _attach_request_context():
         g.request_id = request.headers.get('X-Request-ID') or uuid.uuid4().hex[:12]

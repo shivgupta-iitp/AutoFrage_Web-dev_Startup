@@ -17,7 +17,7 @@
 
         <div class="summary-rows">
             {% for item in order.order_items %}
-            <div><span>{{ item.product_name }} ({{ item.size_label }}) &times; {{ item.quantity }}</span><strong>{{ item.line_total | inr }}</strong></div>
+            <div><span>{{ item.product_name }} ({{ item.size_label }}) <span class="nowrap">&times; {{ item.quantity }}</span></span><strong class="nowrap">{{ item.line_total | inr }}</strong></div>
             {% endfor %}
             <hr>
             <div><span>Subtotal</span><strong>{{ order.subtotal | inr }}</strong></div>

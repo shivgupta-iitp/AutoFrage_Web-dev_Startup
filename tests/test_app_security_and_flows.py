@@ -63,6 +63,7 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertEqual(self.client.get('/robots.txt').status_code, 200)
         sitemap = self.client.get('/sitemap.xml')
         self.assertEqual(sitemap.status_code, 200)
+        self.assertIn(b'/collections</loc>', sitemap.data)
         self.assertIn(b'/product/velvet-saffron', sitemap.data)
         self.assertNotIn(b'unpublished-secret', sitemap.data)
         self.assertEqual(self.client.get('/policies/grievance').status_code, 200)
@@ -627,7 +628,17 @@ class AppIntegrationTests(unittest.TestCase):
             'budget': '2000_3500',
         })
         self.assertEqual(rec.status_code, 200)
-        self.assertGreaterEqual(len(rec.get_json()['data']['matches']), 1)
+        matches = rec.get_json()['data']['matches']
+        self.assertGreaterEqual(len(matches), 1)
+        for match in matches:
+            self.assertIn('in_stock', match['product'])
+            self.assertIsInstance(match['product']['in_stock'], bool)
+            self.assertIn('default_variant', match['product'])
+            if match['product']['default_variant'] is not None:
+                self.assertIn('id', match['product']['default_variant'])
+                self.assertIn('size_label', match['product']['default_variant'])
+        self.assertTrue(matches[0]['product']['in_stock'])
+        self.assertIsNotNone(matches[0]['product']['default_variant'])
 
     def test_cart_mutations_coupons_and_reviews_moderation(self):
         self.client.post('/api/v1/cart/items', json={'variant_id': 'var-1', 'quantity': 1})
@@ -681,10 +692,25 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertEqual(len(pub_after.get_json()['data']), 1)
 
     def test_collections_index_guest_review_and_admin_archive_coupon_delete(self):
-        # /collections index redirects cleanly instead of 404
+        # /collections index renders active house collections
         col_resp = self.client.get('/collections')
-        self.assertEqual(col_resp.status_code, 302)
-        self.assertTrue(col_resp.headers['Location'].endswith('/shop'))
+        self.assertEqual(col_resp.status_code, 200)
+        self.assertIn(b'Signature Reserve', col_resp.data)
+
+        # Shop quick-filter highlights Discovery Sets without highlighting All
+        ds_resp = self.client.get('/shop?category=discovery-sets')
+        self.assertEqual(ds_resp.status_code, 200)
+        ds_html = ds_resp.get_data(as_text=True)
+        self.assertIn('<a href="/shop" class="">All</a>', ds_html)
+        self.assertIn('<a href="/shop?category=discovery-sets" class="active">Discovery Sets</a>', ds_html)
+
+        # Shop category or family filters do not give the All link class="active"
+        for url in ('/shop?category=gift-collections', '/shop?family=Woody'):
+            filtered_resp = self.client.get(url)
+            self.assertEqual(filtered_resp.status_code, 200)
+            filtered_html = filtered_resp.get_data(as_text=True)
+            self.assertNotIn('<a href="/shop" class="active">All</a>', filtered_html)
+            self.assertIn('<a href="/shop" class="">All</a>', filtered_html)
 
         # Guest review submission enters pending moderation
         rev_post = self.client.post('/api/v1/products/prod-1/reviews', json={
@@ -706,7 +732,7 @@ class AppIntegrationTests(unittest.TestCase):
         })
         self.assertEqual(rev_dup.status_code, 422)
 
-        # Admin product archive & permanent delete + coupon delete + newsletter list
+        # Admin product archive, unarchive to draft, & permanent delete + coupon delete + newsletter list
         self.db.tables['admin_roles'].append({'user_id': 'admin-1', 'role': 'super_admin'})
         with self.client.session_transaction() as sess:
             sess['test_user'] = {'id': 'admin-1', 'email': 'admin@example.com'}
@@ -715,6 +741,14 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertEqual(arch_resp.status_code, 200)
         prod_row = next(p for p in self.db.tables['products'] if p['id'] == 'prod-1')
         self.assertTrue(prod_row['is_archived'])
+        self.assertFalse(prod_row['is_published'])
+
+        unarch_resp = self.client.patch(
+            '/api/v1/admin/products/prod-1',
+            json={'is_archived': False, 'is_published': False},
+        )
+        self.assertEqual(unarch_resp.status_code, 200)
+        self.assertFalse(prod_row['is_archived'])
         self.assertFalse(prod_row['is_published'])
 
         perm_resp = self.client.delete('/api/v1/admin/products/prod-1?permanent=1')

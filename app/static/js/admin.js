@@ -23,6 +23,16 @@ async function withSubmitLock(form, fn) {
     }
 }
 
+async function withButtonLock(btn, fn) {
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    try {
+        await fn();
+    } finally {
+        if (document.contains(btn)) btn.disabled = false;
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     // Tab switching (preserve active tab across mutations/reloads via URL hash)
     function activateAdminTab(target, updateUrl = true) {
@@ -174,7 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const archiveBtn = document.getElementById('admin-archive-product-btn');
         if (archiveBtn) {
-            archiveBtn.addEventListener('click', async () => {
+            archiveBtn.addEventListener('click', () => withButtonLock(archiveBtn, async () => {
                 const pid = editProdForm.elements.product_id.value;
                 if (!pid) return;
                 try {
@@ -185,12 +195,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 } catch (err) {
                     showToast(err.message, 'error');
                 }
-            });
+            }));
         }
 
         const deleteProdBtn = document.getElementById('admin-delete-product-btn');
         if (deleteProdBtn) {
-            deleteProdBtn.addEventListener('click', async () => {
+            deleteProdBtn.addEventListener('click', () => withButtonLock(deleteProdBtn, async () => {
                 const pid = editProdForm.elements.product_id.value;
                 if (!pid) return;
                 try {
@@ -201,27 +211,37 @@ document.addEventListener('DOMContentLoaded', () => {
                 } catch (err) {
                     showToast(err.message, 'error');
                 }
-            });
+            }));
         }
     }
 
     // Product search & status filter
     const prodSearch = document.getElementById('admin-product-search');
     const prodStatusFilter = document.getElementById('admin-product-status-filter');
+    const prodEmptyFilterRow = document.getElementById('admin-products-empty-filter');
     function filterProducts() {
         const q = (prodSearch?.value || '').trim().toLowerCase();
         const st = prodStatusFilter?.value || 'active';
-        document.querySelectorAll('[data-product-row]').forEach((row) => {
+        const rows = document.querySelectorAll('[data-product-row]');
+        let visibleCount = 0;
+        rows.forEach((row) => {
             const nameMatch = !q || (row.dataset.productName || '').includes(q);
             const rowStatus = row.dataset.productStatus || 'draft';
             const statusMatch = st === 'all'
                 ? true
                 : (st === 'active' ? rowStatus !== 'archived' : rowStatus === st);
             row.hidden = !(nameMatch && statusMatch);
+            if (!row.hidden) visibleCount += 1;
         });
+        if (prodEmptyFilterRow) {
+            prodEmptyFilterRow.hidden = !(rows.length > 0 && visibleCount === 0);
+        }
     }
     prodSearch?.addEventListener('input', filterProducts);
     prodStatusFilter?.addEventListener('change', filterProducts);
+    if (prodEmptyFilterRow && document.querySelectorAll('[data-product-row]').length > 0) {
+        filterProducts();
+    }
 
     // Open Add Variant modal
     const variantForm = document.getElementById('admin-add-variant-form');
@@ -264,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Save variant price
     document.querySelectorAll('[data-save-variant]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             const vid = btn.dataset.saveVariant;
             const priceInput = document.querySelector(`[data-variant-price="${vid}"]`);
             try {
@@ -276,7 +296,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 
     // Open Assign Notes modal
@@ -323,9 +343,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Publish toggle
+    // Publish & Unarchive toggles
     document.querySelectorAll('[data-toggle-publish]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             const pid = btn.dataset.togglePublish;
             const nextState = btn.dataset.next === 'true';
             try {
@@ -337,7 +357,23 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
+    });
+
+    document.querySelectorAll('[data-unarchive-product]').forEach((btn) => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
+            const pid = btn.dataset.unarchiveProduct;
+            try {
+                await apiFetch(`/api/v1/admin/products/${pid}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ is_archived: false, is_published: false }),
+                });
+                showToast('Product restored to draft.', 'success');
+                window.location.reload();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }));
     });
 
     // Upload image & gallery management
@@ -364,7 +400,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.querySelectorAll('[data-set-primary-img]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             try {
                 await apiFetch(`/api/v1/admin/images/${btn.dataset.setPrimaryImg}/primary`, { method: 'PATCH' });
                 showToast('Primary image updated.', 'success');
@@ -372,11 +408,11 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 
     document.querySelectorAll('[data-del-img]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             try {
                 await apiFetch(`/api/v1/admin/images/${btn.dataset.delImg}`, { method: 'DELETE' });
                 showToast('Image deleted.', 'success');
@@ -384,12 +420,12 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 
     // Inventory adjustment
     document.querySelectorAll('[data-save-stock]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             const vid = btn.dataset.saveStock;
             const input = document.querySelector(`[data-stock-input="${vid}"]`);
             try {
@@ -401,13 +437,13 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 
     // Order status, search, filter, and detail modal
     function bindOrderRowEvents(root = document) {
         root.querySelectorAll('[data-save-order]').forEach((btn) => {
-            btn.addEventListener('click', async () => {
+            btn.addEventListener('click', () => withButtonLock(btn, async () => {
                 const oid = btn.dataset.saveOrder;
                 const status = document.querySelector(`[data-order-status="${oid}"]`)?.value;
                 const courier_name = document.querySelector(`[data-order-courier="${oid}"]`)?.value;
@@ -422,7 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 } catch (err) {
                     showToast(err.message, 'error');
                 }
-            });
+            }));
         });
 
         root.querySelectorAll('[data-view-order]').forEach((btn) => {
@@ -477,7 +513,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const statuses = ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'refunded'];
             ordersTbody.innerHTML = orders.length ? orders.map((o) => `
                 <tr>
-                    <td><strong>${esc(o.order_number)}</strong><br><small>${esc((o.created_at || '').slice(0, 10))}</small></td>
+                    <td><strong class="nowrap">${esc(o.order_number)}</strong><br><small>${esc((o.created_at || '').slice(0, 10))}</small></td>
                     <td>${esc(o.customer_name)}<br><small>${esc(o.guest_email)}${o.customer_phone ? ' &middot; ' + esc(o.customer_phone) : ''}</small></td>
                     <td>${formatInr(o.grand_total)}</td>
                     <td>${esc((o.payment_method || '').toUpperCase())}<br><small>${esc(o.payment_status)}</small></td>
@@ -495,7 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                     </td>
                 </tr>
-            `).join('') : '<tr><td colspan="6">No matching orders found.</td></tr>';
+            `).join('') : '<tr><td colspan="6" class="muted-note">No matching orders found.</td></tr>';
             bindOrderRowEvents(ordersTbody);
         } catch (err) {
             showToast(err.message, 'error');
@@ -544,7 +580,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.querySelectorAll('[data-toggle-coupon]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             try {
                 await apiFetch(`/api/v1/admin/coupons/${btn.dataset.toggleCoupon}`, {
                     method: 'PATCH',
@@ -554,11 +590,11 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 
     document.querySelectorAll('[data-delete-coupon]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             try {
                 await apiFetch(`/api/v1/admin/coupons/${btn.dataset.deleteCoupon}`, {
                     method: 'DELETE',
@@ -568,12 +604,12 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 
     // Review moderation
     document.querySelectorAll('[data-mod-review]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             try {
                 await apiFetch(`/api/v1/admin/reviews/${btn.dataset.modReview}`, {
                     method: 'PATCH',
@@ -583,7 +619,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 
     // Announcement CMS
@@ -645,28 +681,40 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.querySelectorAll('[data-toggle-banner]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
+            const nextActive = btn.dataset.next === 'true';
             try {
                 await apiFetch(`/api/v1/admin/banners/${btn.dataset.toggleBanner}`, {
                     method: 'PATCH',
-                    body: JSON.stringify({ is_active: btn.dataset.next === 'true' }),
+                    body: JSON.stringify({ is_active: nextActive }),
                 });
-                window.location.reload();
+                const row = btn.closest('tr');
+                const statusCell = row?.querySelector('[data-banner-status]');
+                if (statusCell) statusCell.textContent = nextActive ? 'Active' : 'Inactive';
+                btn.dataset.next = nextActive ? 'false' : 'true';
+                btn.textContent = nextActive ? 'Deactivate' : 'Activate';
+                showToast(`Banner ${nextActive ? 'activated' : 'deactivated'}.`, 'success');
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 
     document.querySelectorAll('[data-delete-banner]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             try {
                 await apiFetch(`/api/v1/admin/banners/${btn.dataset.deleteBanner}`, { method: 'DELETE' });
-                window.location.reload();
+                const row = btn.closest('tr');
+                const tbody = row?.parentElement;
+                row?.remove();
+                if (tbody && !tbody.querySelector('tr')) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="muted-note">No homepage banners configured yet.</td></tr>';
+                }
+                showToast('Banner deleted.', 'success');
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 
     // Commerce rules
@@ -784,7 +832,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Contact message status updates
     document.querySelectorAll('[data-save-msg]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => withButtonLock(btn, async () => {
             const mid = btn.dataset.saveMsg;
             const status = document.querySelector(`[data-msg-status="${mid}"]`)?.value;
             try {
@@ -796,6 +844,6 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (err) {
                 showToast(err.message, 'error');
             }
-        });
+        }));
     });
 });

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Collections — AUTOFRAG{% endblock %}
+{% block content %}
+<section class="shop-header">
+    <span class="eyebrow">AUTOFRAG Edits</span>
+    <h1>House Collections</h1>
+    <p>Explore our curated fragrance chapters—each composed around distinct moods, raw materials, and wear occasions.</p>
+</section>
+
+<section class="container" style="padding-bottom: 4.5rem;">
+    {% if collections %}
+    <div class="collections-grid">
+        {% for col in collections %}
+        <a href="{{ url_for('store.collection_detail', slug=col.slug) }}" class="collection-card">
+            {% if col.image_url %}
+            <div class="product-image" style="aspect-ratio: 16 / 10; margin-bottom: 1.3rem;">
+                <img src="{{ col.image_url }}" alt="{{ col.name }}" loading="lazy">
+            </div>
+            {% endif %}
+            <span class="eyebrow" style="margin-bottom: 0.6rem;">Collection</span>
+            <h3>{{ col.name }}</h3>
+            {% if col.description %}
+            <p>{{ col.description }}</p>
+            {% endif %}
+            <span class="collection-link">Explore Collection &rarr;</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <h3>Collections Coming Soon</h3>
+        <p>Browse our full fragrance catalogue while our next curated chapter is prepared.</p>
+        <a href="{{ url_for('store.shop') }}" class="btn-primary">Shop All Fragrances</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

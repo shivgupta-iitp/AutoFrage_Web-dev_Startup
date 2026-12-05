@@ -105,7 +105,8 @@ def shop():
 
 @store_bp.route('/collections')
 def collections_index():
-    return redirect(url_for('store.shop'))
+    facets = list_filter_facets()
+    return render_template('store/collections.html', collections=facets['collections'])
 
 
 @store_bp.route('/collections/<slug>')

@@ -102,7 +102,7 @@ def robots_txt():
 def sitemap_xml():
     base_url = current_app.config.get('APP_BASE_URL', 'http://127.0.0.1:5051')
     static_paths = [
-        '/', '/shop', '/fragrance-finder', '/track-order', '/about', '/our-story', '/faq', '/contact',
+        '/', '/shop', '/collections', '/fragrance-finder', '/track-order', '/about', '/our-story', '/faq', '/contact',
         '/policies/shipping', '/policies/returns', '/policies/cancellation',
         '/policies/privacy', '/policies/terms', '/policies/grievance',
     ]

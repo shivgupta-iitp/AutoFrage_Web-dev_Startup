@@ -1172,9 +1172,17 @@ button:active,
         font-size: 0.65rem;
     }
 
+    .footer-col {
+        min-width: 0;
+    }
+
+    .footer-description {
+        max-width: 100%;
+    }
+
     .footer-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 2.5rem 1.5rem;
+        gap: 2.2rem 1.4rem;
     }
 
     .footer-bottom {
@@ -1189,6 +1197,13 @@ button:active,
 }
 
 /* 17. SMALL MOBILE */
+
+@media (max-width: 480px) {
+    .footer-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2rem;
+    }
+}
 
 @media (max-width: 420px) {
     .product-grid {
@@ -1216,10 +1231,6 @@ button:active,
     .hero-actions a {
         width: 100%;
         max-width: 260px;
-    }
-
-    .footer-grid {
-        grid-template-columns: 1fr 1fr;
     }
 
     .pd-info .actions {

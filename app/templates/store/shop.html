@@ -6,7 +6,7 @@
     <h1>Shop Fragrances</h1>
     <p>Filter by collection, fragrance family, individual note, bottle size, and availability.</p>
     <div class="filters">
-        <a href="{{ url_for('store.shop') }}" class="{% if not active_gender %}active{% endif %}">All</a>
+        <a href="{{ url_for('store.shop') }}" class="{% if not active_gender and not filters.category and not filters.collection and not filters.family and not filters.note and not filters.q %}active{% endif %}">All</a>
         <a href="{{ url_for('store.shop', gender='women') }}" class="{% if active_gender == 'women' %}active{% endif %}">Women</a>
         <a href="{{ url_for('store.shop', gender='men') }}" class="{% if active_gender == 'men' %}active{% endif %}">Men</a>
         <a href="{{ url_for('store.shop', gender='unisex') }}" class="{% if active_gender == 'unisex' %}active{% endif %}">Unisex</a>

@@ -70,23 +70,32 @@ def api_fragrance_finder():
     preferences = request.get_json(silent=True) or {}
     catalog = list_published_products(filters={}, page=1, per_page=48)
     matches = score_products_for_quiz(catalog['items'], preferences)
-    return api_ok({
-        'matches': [
-            {
-                'score': m['score'],
-                'reasons': m['reasons'],
-                'product': {
-                    'id': m['product']['id'],
-                    'name': m['product']['name'],
-                    'slug': m['product']['slug'],
-                    'short_description': m['product'].get('short_description', ''),
-                    'fragrance_family': m['product'].get('fragrance_family', ''),
-                    'concentration': m['product'].get('concentration', ''),
-                    'min_price': m['product'].get('min_price', 0),
-                    'image_url': m['product'].get('image_url'),
-                    'notes_by_layer': m['product'].get('notes_by_layer'),
-                },
-            }
-            for m in matches
-        ]
-    })
+    matches_payload = []
+    for m in matches:
+        prod = m['product']
+        variants = prod.get('variants') or []
+        in_stock_var = next(
+            (v for v in variants if (v.get('inventory') or {}).get('available_quantity', 0) > 0),
+            variants[0] if variants else None,
+        )
+        matches_payload.append({
+            'score': m['score'],
+            'reasons': m['reasons'],
+            'product': {
+                'id': prod['id'],
+                'name': prod['name'],
+                'slug': prod['slug'],
+                'short_description': prod.get('short_description', ''),
+                'fragrance_family': prod.get('fragrance_family', ''),
+                'concentration': prod.get('concentration', ''),
+                'min_price': prod.get('min_price', 0),
+                'image_url': prod.get('image_url'),
+                'notes_by_layer': prod.get('notes_by_layer'),
+                'in_stock': bool(prod.get('in_stock')),
+                'default_variant': {
+                    'id': in_stock_var['id'],
+                    'size_label': in_stock_var.get('size_label', ''),
+                } if in_stock_var else None,
+            },
+        })
+    return api_ok({'matches': matches_payload})

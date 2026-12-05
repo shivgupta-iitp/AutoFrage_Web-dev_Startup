@@ -443,7 +443,7 @@ def api_update_or_archive_product(product_id):
         'name', 'subtitle', 'short_description', 'description', 'fragrance_story', 'how_it_smells',
         'who_might_enjoy', 'how_to_apply', 'ingredients_warnings', 'fragrance_family',
         'scent_profile', 'concentration', 'gender', 'intensity', 'longevity', 'projection',
-        'base_price', 'compare_at_price', 'image_url', 'is_published', 'is_featured',
+        'base_price', 'compare_at_price', 'image_url', 'is_published', 'is_archived', 'is_featured',
         'is_best_seller', 'is_new_arrival', 'is_perfume_of_month', 'is_gift_set', 'is_discovery_set',
         'category_id', 'collection_id', 'seo_title', 'seo_description',
     }
@@ -469,12 +469,16 @@ def api_update_or_archive_product(product_id):
             updates[k] = _validate_safe_url(v, 'Image URL') or '/static/images/placeholder-bottle.svg'
         elif k in {'category_id', 'collection_id'}:
             updates[k] = v or None
+        elif k in {'is_published', 'is_archived', 'is_featured', 'is_best_seller', 'is_new_arrival', 'is_perfume_of_month', 'is_gift_set', 'is_discovery_set'}:
+            updates[k] = bool(v)
         else:
             updates[k] = v
     if not updates:
         raise ValidationError('No valid fields supplied.')
     if updates.get('is_published') is True:
         updates['is_archived'] = False
+    elif updates.get('is_archived') is True:
+        updates['is_published'] = False
     try:
         res = sb.table('products').update(updates).eq('id', product_id).execute()
     except Exception:

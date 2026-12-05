@@ -203,10 +203,18 @@
                                     <button type="button" class="btn-secondary xs" data-toggle-publish="{{ p.id }}" data-next="{{ 'false' if p.is_published else 'true' }}">
                                         {{ 'Unpublish' if p.is_published else 'Publish' }}
                                     </button>
+                                    {% if p.is_archived %}
+                                    <button type="button" class="btn-secondary xs" data-unarchive-product="{{ p.id }}">Unarchive to Draft</button>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="muted-note">No fragrances have been added yet.</td></tr>
                         {% endfor %}
+                        {% if products %}
+                        <tr id="admin-products-empty-filter" hidden><td colspan="5" class="muted-note">No fragrances match the selected filter.</td></tr>
+                        {% endif %}
                     </tbody>
                 </table>
             </div>
@@ -234,7 +242,7 @@
                     <tbody id="admin-orders-tbody">
                         {% for o in orders %}
                         <tr>
-                            <td><strong>{{ o.order_number }}</strong><br><small>{{ (o.created_at or '')[:10] }}</small></td>
+                            <td><strong class="nowrap">{{ o.order_number }}</strong><br><small>{{ (o.created_at or '')[:10] }}</small></td>
                             <td>{{ o.customer_name }}<br><small>{{ o.guest_email }}{% if o.customer_phone %} &middot; {{ o.customer_phone }}{% endif %}</small></td>
                             <td>{{ o.grand_total | inr }}</td>
                             <td>{{ o.payment_method|upper }}<br><small>{{ o.payment_status }}</small></td>
@@ -254,6 +262,8 @@
                                 </div>
                             </td>
                         </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="muted-note">No orders have been placed yet.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -305,6 +315,8 @@
                                 </div>
                             </td>
                         </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="muted-note">No coupons have been created yet.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -362,6 +374,8 @@
                             <td>{{ (cust.total_spent or 0) | inr }}</td>
                             <td>{{ (cust.created_at or '')[:10] }}</td>
                         </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="muted-note">No registered customers yet.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -413,16 +427,18 @@
                     <thead><tr><th>Placement</th><th>Title</th><th>CTA</th><th>Status</th><th>Action</th></tr></thead>
                     <tbody>
                         {% for b in banners %}
-                        <tr>
+                        <tr data-banner-row="{{ b.id }}">
                             <td>{{ b.placement }}</td>
                             <td><strong>{{ b.title }}</strong><br><small>{{ b.subtitle }}</small></td>
                             <td>{{ b.cta_label }} &rarr; {{ b.cta_url }}</td>
-                            <td>{{ 'Active' if b.is_active else 'Inactive' }}</td>
+                            <td data-banner-status>{{ 'Active' if b.is_active else 'Inactive' }}</td>
                             <td>
                                 <button type="button" class="btn-secondary xs" data-toggle-banner="{{ b.id }}" data-next="{{ 'false' if b.is_active else 'true' }}">{{ 'Deactivate' if b.is_active else 'Activate' }}</button>
                                 <button type="button" class="link-btn" data-delete-banner="{{ b.id }}">Delete</button>
                             </td>
                         </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="muted-note">No homepage banners configured yet.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -507,6 +523,8 @@
                             </td>
                             <td><button type="button" class="btn-secondary xs" data-save-msg="{{ m.id }}">Save</button></td>
                         </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="muted-note">No customer messages or grievances received yet.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
