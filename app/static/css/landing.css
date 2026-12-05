@@ -155,6 +155,17 @@
     border-color: var(--color-amber);
 }
 
+.hero-stage .btn-secondary {
+    border-color: rgba(243, 239, 232, 0.55);
+    color: var(--color-ivory);
+}
+
+.hero-stage .btn-secondary:hover {
+    background: var(--color-ivory);
+    border-color: var(--color-ivory);
+    color: var(--color-ink);
+}
+
 .hero-visual-stage {
     position: relative;
     display: grid;
@@ -322,7 +333,8 @@
 
 .asymmetric-feature-img {
     overflow: hidden;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 4 / 5;
+    max-height: 540px;
     background: var(--color-ivory-dark);
 }
 
@@ -377,9 +389,10 @@
 .family-mood-card span {
     display: block;
     font-size: 0.65rem;
+    font-weight: 600;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--color-amber);
+    color: var(--color-amber-text);
     margin-bottom: 0.6rem;
 }
 

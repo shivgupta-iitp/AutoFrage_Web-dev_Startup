@@ -25,9 +25,17 @@ def _parse_bool(value, default=False):
     return str(value).strip().lower() in {'1', 'true', 'yes', 'on'}
 
 
-def _parse_float(value, default):
+def _parse_float(value, field_name=None, default=None):
+    # Support both config defaults and optional coercion
     try:
         return float(value)
+    except (TypeError, ValueError):
+        return field_name if default is None else default
+
+
+def _parse_int(value, default):
+    try:
+        return int(value)
     except (TypeError, ValueError):
         return default
 
@@ -79,7 +87,7 @@ class Config:
     SESSION_COOKIE_SECURE = False
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB request/upload limit
-    TRUSTED_PROXY_COUNT = int(os.environ.get('TRUSTED_PROXY_COUNT', '1'))
+    TRUSTED_PROXY_COUNT = _parse_int(os.environ.get('TRUSTED_PROXY_COUNT'), 1)
     ALLOW_INDEXING = _parse_bool(os.environ.get('ALLOW_INDEXING'), False)
     CORS_ORIGINS = _parse_list(
         os.environ.get('CORS_ORIGINS'),

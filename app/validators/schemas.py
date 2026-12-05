@@ -86,7 +86,25 @@ def validate_address_payload(data):
     }
 
 
+def parse_bool_flag(value, default=False):
+    """Parse boolean values safely without treating 'false' or '0' as True."""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    cleaned = str(value).strip().lower()
+    if cleaned in {'1', 'true', 'yes', 'on'}:
+        return True
+    if cleaned in {'0', 'false', 'no', 'off', ''}:
+        return False
+    return default
+
+
 def validate_quantity(value, max_qty=20):
+    if isinstance(value, (bool, float)):
+        raise ValidationError('Quantity must be a whole number.')
     try:
         qty = int(value)
     except (TypeError, ValueError):

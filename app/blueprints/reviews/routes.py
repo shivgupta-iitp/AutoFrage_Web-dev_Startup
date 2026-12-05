@@ -46,8 +46,11 @@ def submit_product_review(product_id):
         raise ValidationError('Please enter your name (2–80 characters).')
 
     email = validate_email(data.get('reviewer_email'))
+    raw_rating = data.get('rating')
+    if isinstance(raw_rating, bool):
+        raise ValidationError('Rating must be between 1 and 5.')
     try:
-        rating = int(data.get('rating'))
+        rating = int(raw_rating)
     except (TypeError, ValueError):
         raise ValidationError('Rating must be between 1 and 5.')
     if rating < 1 or rating > 5:
@@ -81,7 +84,7 @@ def submit_product_review(product_id):
     if order_number:
         order_res = (
             sb.table('orders')
-            .select('id, guest_email, status, order_items(product_id)')
+            .select('id, guest_email, status, payment_method, payment_status, order_items(product_id)')
             .eq('order_number', order_number)
             .limit(1)
             .execute()
@@ -90,7 +93,8 @@ def submit_product_review(product_id):
         if (
             candidate
             and str(candidate.get('guest_email') or '').strip().lower() == email
-            and candidate.get('status') != 'cancelled'
+            and candidate.get('status') not in {'cancelled', 'refunded'}
+            and (candidate.get('payment_status') == 'paid' or candidate.get('payment_method') == 'cod')
             and any(str(oi.get('product_id')) == str(product_id) for oi in (candidate.get('order_items') or []))
         ):
             verified_purchase = True
@@ -107,7 +111,13 @@ def submit_product_review(product_id):
         'is_verified_purchase': verified_purchase,
         'status': 'pending',
     }
-    res = sb.table('reviews').insert(row).execute()
+    try:
+        res = sb.table('reviews').insert(row).execute()
+    except Exception as exc:
+        pg_code = getattr(exc, 'code', None) or (exc.args[0].get('code') if exc.args and isinstance(exc.args[0], dict) else None)
+        if pg_code == '23505':
+            raise ValidationError('You have already submitted a review for this fragrance.')
+        raise
     created = res.data[0] if res.data else row
     return api_ok(
         {'id': created.get('id'), 'status': 'pending', 'is_verified_purchase': verified_purchase},

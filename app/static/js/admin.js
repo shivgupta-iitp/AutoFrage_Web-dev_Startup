@@ -40,9 +40,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const btn = document.querySelector(`.admin-tabs .tab-btn[data-tab="${CSS.escape(target)}"]`);
         const panel = document.querySelector(`.admin-panel[data-panel="${CSS.escape(target)}"]`);
         if (!btn || !panel) return;
-        document.querySelectorAll('.admin-tabs .tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.admin-tabs .tab-btn').forEach((b) => {
+            b.classList.remove('active');
+            b.setAttribute('aria-selected', 'false');
+        });
         document.querySelectorAll('.admin-panel').forEach((p) => p.classList.remove('active'));
         btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
         panel.classList.add('active');
         if (updateUrl) {
             const nextUrl = target === 'overview'
@@ -127,7 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     editProdForm.elements[field].value = p[field] ?? '';
                 }
             });
-            ['is_published', 'is_featured', 'is_best_seller', 'is_new_arrival', 'is_perfume_of_month'].forEach((flag) => {
+            ['is_published', 'is_featured', 'is_best_seller', 'is_new_arrival', 'is_perfume_of_month', 'is_discovery_set', 'is_gift_set'].forEach((flag) => {
                 if (editProdForm.elements[flag]) {
                     editProdForm.elements[flag].checked = Boolean(p[flag]);
                 }
@@ -171,6 +175,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             is_best_seller: Boolean(fd.get('is_best_seller')),
                             is_new_arrival: Boolean(fd.get('is_new_arrival')),
                             is_perfume_of_month: Boolean(fd.get('is_perfume_of_month')),
+                            is_discovery_set: Boolean(fd.get('is_discovery_set')),
+                            is_gift_set: Boolean(fd.get('is_gift_set')),
                         }),
                     });
                     showToast('Product details updated.', 'success');
@@ -203,6 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
             deleteProdBtn.addEventListener('click', () => withButtonLock(deleteProdBtn, async () => {
                 const pid = editProdForm.elements.product_id.value;
                 if (!pid) return;
+                if (!window.confirm('Permanently delete this product and its variants? This cannot be undone.')) return;
                 try {
                     await apiFetch(`/api/v1/admin/products/${pid}?permanent=1`, { method: 'DELETE' });
                     showToast('Product permanently deleted.', 'success');
@@ -413,6 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('[data-del-img]').forEach((btn) => {
         btn.addEventListener('click', () => withButtonLock(btn, async () => {
+            if (!window.confirm('Delete this product image?')) return;
             try {
                 await apiFetch(`/api/v1/admin/images/${btn.dataset.delImg}`, { method: 'DELETE' });
                 showToast('Image deleted.', 'success');
@@ -448,6 +456,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const status = document.querySelector(`[data-order-status="${oid}"]`)?.value;
                 const courier_name = document.querySelector(`[data-order-courier="${oid}"]`)?.value;
                 const tracking_number = document.querySelector(`[data-order-tracking="${oid}"]`)?.value;
+                if (status === 'cancelled' && !window.confirm('Cancel this order and restore reserved/deducted stock & coupon?')) {
+                    return;
+                }
                 try {
                     await apiFetch(`/api/v1/admin/orders/${oid}/status`, {
                         method: 'PATCH',
@@ -502,13 +513,42 @@ document.addEventListener('DOMContentLoaded', () => {
     const orderSearch = document.getElementById('admin-order-search');
     const orderStatusFilter = document.getElementById('admin-order-status-filter');
     const ordersTbody = document.getElementById('admin-orders-tbody');
+    let orderFilterSeq = 0;
+
+    function filterOrderRowsClientSide() {
+        if (!ordersTbody) return;
+        const q = (orderSearch?.value || '').trim().toLowerCase();
+        const st = (orderStatusFilter?.value || '').trim().toLowerCase();
+        const rows = Array.from(ordersTbody.querySelectorAll('tr')).filter((r) => r.querySelector('[data-order-status]'));
+        let visible = 0;
+        rows.forEach((row) => {
+            const rowText = (row.textContent || '').toLowerCase();
+            const rowStatus = (row.querySelector('[data-order-status]')?.value || '').toLowerCase();
+            const matchQ = !q || rowText.includes(q);
+            const matchSt = !st || rowStatus === st;
+            row.hidden = !(matchQ && matchSt);
+            if (!row.hidden) visible += 1;
+        });
+        let emptyRow = document.getElementById('admin-orders-empty-filter');
+        if (!emptyRow && rows.length > 0) {
+            emptyRow = document.createElement('tr');
+            emptyRow.id = 'admin-orders-empty-filter';
+            emptyRow.innerHTML = '<td colspan="6" class="muted-note">No matching orders found.</td>';
+            ordersTbody.appendChild(emptyRow);
+        }
+        if (emptyRow) emptyRow.hidden = visible > 0 || rows.length === 0;
+    }
+
     async function refreshOrdersTable() {
         if (!ordersTbody) return;
+        filterOrderRowsClientSide();
+        const seq = ++orderFilterSeq;
         const params = new URLSearchParams();
         if (orderSearch?.value.trim()) params.set('q', orderSearch.value.trim());
         if (orderStatusFilter?.value) params.set('status', orderStatusFilter.value);
         try {
             const res = await apiFetch(`/api/v1/admin/orders?${params.toString()}`);
+            if (seq !== orderFilterSeq) return;
             const orders = res.data || [];
             const statuses = ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'refunded'];
             ordersTbody.innerHTML = orders.length ? orders.map((o) => `
@@ -534,14 +574,15 @@ document.addEventListener('DOMContentLoaded', () => {
             `).join('') : '<tr><td colspan="6" class="muted-note">No matching orders found.</td></tr>';
             bindOrderRowEvents(ordersTbody);
         } catch (err) {
-            showToast(err.message, 'error');
+            if (seq === orderFilterSeq) showToast(err.message, 'error');
         }
     }
     if (orderSearch) {
         let timer = null;
         orderSearch.addEventListener('input', () => {
+            filterOrderRowsClientSide();
             clearTimeout(timer);
-            timer = setTimeout(refreshOrdersTable, 260);
+            timer = setTimeout(refreshOrdersTable, 240);
         });
     }
     if (orderStatusFilter) {
@@ -595,6 +636,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('[data-delete-coupon]').forEach((btn) => {
         btn.addEventListener('click', () => withButtonLock(btn, async () => {
+            if (!window.confirm('Delete this coupon permanently?')) return;
             try {
                 await apiFetch(`/api/v1/admin/coupons/${btn.dataset.deleteCoupon}`, {
                     method: 'DELETE',
@@ -702,6 +744,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('[data-delete-banner]').forEach((btn) => {
         btn.addEventListener('click', () => withButtonLock(btn, async () => {
+            if (!window.confirm('Delete this homepage banner?')) return;
             try {
                 await apiFetch(`/api/v1/admin/banners/${btn.dataset.deleteBanner}`, { method: 'DELETE' });
                 const row = btn.closest('tr');
@@ -846,4 +889,25 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }));
     });
+
+    // Customer & Audit Log client-side search
+    const customerSearch = document.getElementById('admin-customer-search');
+    if (customerSearch) {
+        customerSearch.addEventListener('input', () => {
+            const q = customerSearch.value.trim().toLowerCase();
+            document.querySelectorAll('[data-customer-row]').forEach((row) => {
+                row.hidden = Boolean(q) && !(row.dataset.customerSearch || '').includes(q);
+            });
+        });
+    }
+
+    const auditSearch = document.getElementById('admin-audit-search');
+    if (auditSearch) {
+        auditSearch.addEventListener('input', () => {
+            const q = auditSearch.value.trim().toLowerCase();
+            document.querySelectorAll('[data-audit-row]').forEach((row) => {
+                row.hidden = Boolean(q) && !(row.dataset.auditSearch || '').includes(q);
+            });
+        });
+    }
 });

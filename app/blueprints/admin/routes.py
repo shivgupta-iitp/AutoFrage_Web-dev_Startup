@@ -11,8 +11,9 @@ from app.middleware.auth import admin_required, csrf_protect
 from app.services.content_service import DEFAULT_SITE_SETTINGS
 from app.utils.cache import storefront_cache
 from app.utils.formatting import slugify
-from app.utils.rate_limit import rate_limit
+from app.utils.rate_limit import limiter, rate_limit
 from app.utils.responses import ConflictError, NotFoundError, UnauthorizedError, ValidationError, api_ok
+from app.validators.schemas import parse_bool_flag
 
 admin_bp = Blueprint('admin', __name__, template_folder='../../templates')
 
@@ -121,18 +122,29 @@ def _verify_admin_credentials(email, password):
 
 
 @admin_bp.route('/admin/login', methods=['GET', 'POST'])
-@rate_limit(max_requests=20, window_seconds=300, scope='admin_login')
 def admin_login_page():
     if getattr(g, 'is_admin', False):
         return redirect(url_for('admin.dashboard'))
     next_url = _safe_admin_next(request.args.get('next'))
     error_message = ''
     prefill_email = ''
+    status_code = 200
     if request.method == 'POST':
+        if not current_app.config.get('TESTING'):
+            ip = request.remote_addr or 'unknown'
+            if not limiter.is_allowed(f'admin_login:{ip}', max_requests=20, window_seconds=300):
+                return render_template(
+                    'admin/login.html',
+                    next_url=next_url,
+                    error_message='Too many login attempts. Please wait a few minutes and try again.',
+                    prefill_email=str(request.form.get('email') or '').strip().lower(),
+                ), 429
+        csrf_required = current_app.config.get('WTF_CSRF_ENABLED', True) is not False
         csrf_expected = session.get('_csrf_token')
         csrf_provided = request.form.get('csrf_token', '')
-        if not csrf_expected or not csrf_provided or not hmac.compare_digest(str(csrf_expected), str(csrf_provided)):
+        if csrf_required and (not csrf_expected or not csrf_provided or not hmac.compare_digest(str(csrf_expected), str(csrf_provided))):
             error_message = 'Invalid security token. Please refresh and try again.'
+            status_code = 403
         else:
             prefill_email = str(request.form.get('email') or '').strip().lower()
             password = str(request.form.get('password') or '')
@@ -141,14 +153,16 @@ def admin_login_page():
                     _establish_admin_session(prefill_email)
                     return redirect(next_url)
                 error_message = 'Invalid administrator email or password.'
+                status_code = 401
             except ValidationError as exc:
                 error_message = exc.message
+                status_code = 401
     return render_template(
         'admin/login.html',
         next_url=next_url,
         error_message=error_message,
         prefill_email=prefill_email,
-    ), (401 if error_message else 200)
+    ), status_code
 
 
 @admin_bp.route('/api/v1/admin/login', methods=['POST'])
@@ -197,11 +211,58 @@ _ORDER_SELECT = (
 )
 
 
+def _aggregate_customers(orders, profiles):
+    """Build unified customer list combining registered profiles and guest buyers."""
+    by_key = {}
+    for p in profiles or []:
+        key = p.get('id') or str(p.get('email') or '').strip().lower()
+        if not key:
+            continue
+        by_key[key] = {
+            'id': p.get('id'),
+            'email': p.get('email') or '',
+            'full_name': p.get('full_name') or '',
+            'phone': p.get('phone') or '',
+            'order_count': 0,
+            'total_spent': 0.0,
+            'last_order_at': None,
+            'created_at': p.get('created_at') or '',
+        }
+    for o in orders or []:
+        key = o.get('user_id') or str(o.get('guest_email') or '').strip().lower()
+        if not key:
+            continue
+        rec = by_key.setdefault(key, {
+            'id': o.get('user_id'),
+            'email': o.get('guest_email') or '',
+            'full_name': o.get('customer_name') or '',
+            'phone': o.get('customer_phone') or '',
+            'order_count': 0,
+            'total_spent': 0.0,
+            'last_order_at': None,
+            'created_at': o.get('created_at') or '',
+        })
+        if not rec['full_name'] and o.get('customer_name'):
+            rec['full_name'] = o.get('customer_name')
+        if not rec['phone'] and o.get('customer_phone'):
+            rec['phone'] = o.get('customer_phone')
+        rec['order_count'] += 1
+        if o.get('status') not in {'cancelled', 'refunded'}:
+            rec['total_spent'] = round(rec['total_spent'] + float(o.get('grand_total') or 0), 2)
+        created = o.get('created_at')
+        if created and (not rec['last_order_at'] or created > rec['last_order_at']):
+            rec['last_order_at'] = created
+        if created and (not rec['created_at'] or created < rec['created_at']):
+            rec['created_at'] = created
+    return sorted(by_key.values(), key=lambda c: (c['total_spent'], c['order_count']), reverse=True)
+
+
 def _compute_overview_metrics(sb, orders=None):
     if orders is None:
         orders = sb.table('orders').select(_ORDER_SELECT).order('created_at', desc=True).execute().data or []
     products = sb.table('products').select('*').execute().data or []
-    customers = sb.table('profiles').select('id').execute().data or []
+    profiles = sb.table('profiles').select('id, email, full_name, phone, created_at').execute().data or []
+    customers = _aggregate_customers(orders, profiles)
     variants = sb.table('product_variants').select('id, sku, size_label, product_id, products(name)').execute().data or []
     inv_rows = sb.table('inventory').select('*').execute().data or []
     inv_map = {r['variant_id']: r for r in inv_rows}
@@ -271,7 +332,8 @@ def dashboard():
     notes = sb.table('fragrance_notes').select('id, name, slug, note_category').order('name').execute().data or []
     coupons = sb.table('coupons').select('*').order('created_at', desc=True).execute().data or []
     reviews = sb.table('reviews').select('*, products(name), profiles(full_name, email)').order('created_at', desc=True).execute().data or []
-    customers = sb.table('profiles').select('*').order('created_at', desc=True).execute().data or []
+    profiles = sb.table('profiles').select('*').order('created_at', desc=True).execute().data or []
+    customers = _aggregate_customers(all_orders, profiles)
     messages = sb.table('contact_messages').select('*').order('created_at', desc=True).limit(100).execute().data or []
     banners = sb.table('homepage_banners').select('*').order('sort_order').execute().data or []
     try:
@@ -296,22 +358,6 @@ def dashboard():
                 settings_map['commerce_rules'] = {**rules, **r['value']}
             else:
                 settings_map[r['key']] = r['value']
-
-    customer_stats = {}
-    for o in all_orders:
-        uid = o.get('user_id')
-        email_key = (o.get('guest_email') or '').strip().lower()
-        key = uid or email_key
-        if not key:
-            continue
-        bucket = customer_stats.setdefault(key, {'order_count': 0, 'total_spent': 0.0})
-        bucket['order_count'] += 1
-        if o.get('status') != 'cancelled':
-            bucket['total_spent'] += float(o.get('grand_total') or 0)
-    for cust in customers:
-        stat = customer_stats.get(cust.get('id')) or customer_stats.get((cust.get('email') or '').strip().lower()) or {'order_count': 0, 'total_spent': 0.0}
-        cust['order_count'] = stat['order_count']
-        cust['total_spent'] = round(stat['total_spent'], 2)
 
     return render_template(
         'admin/dashboard.html',
@@ -365,40 +411,58 @@ def api_create_product():
     )
 
     sb = get_supabase_admin()
-    prod_res = sb.table('products').insert({
-        'name': name,
-        'slug': slug,
-        'short_description': str(data.get('short_description') or '').strip(),
-        'description': str(data.get('description') or '').strip(),
-        'fragrance_family': str(data.get('fragrance_family') or '').strip(),
-        'concentration': str(data.get('concentration') or 'Eau de Parfum').strip(),
-        'gender': gender,
-        'intensity': intensity,
-        'category_id': data.get('category_id') or None,
-        'collection_id': data.get('collection_id') or None,
-        'base_price': base_price,
-        'compare_at_price': compare_at_price,
-        'image_url': image_url,
-        'is_published': bool(data.get('is_published', False)),
-        'is_featured': bool(data.get('is_featured', False)),
-        'is_best_seller': bool(data.get('is_best_seller', False)),
-        'is_new_arrival': bool(data.get('is_new_arrival', False)),
-    }).execute()
+    try:
+        prod_res = sb.table('products').insert({
+            'name': name,
+            'slug': slug,
+            'short_description': str(data.get('short_description') or '').strip(),
+            'description': str(data.get('description') or '').strip(),
+            'fragrance_family': str(data.get('fragrance_family') or '').strip(),
+            'concentration': str(data.get('concentration') or 'Eau de Parfum').strip(),
+            'gender': gender,
+            'intensity': intensity,
+            'category_id': data.get('category_id') or None,
+            'collection_id': data.get('collection_id') or None,
+            'base_price': base_price,
+            'compare_at_price': compare_at_price,
+            'image_url': image_url,
+            'seo_title': str(data.get('seo_title') or '').strip(),
+            'seo_description': str(data.get('seo_description') or '').strip(),
+            'is_published': parse_bool_flag(data.get('is_published'), False),
+            'is_featured': parse_bool_flag(data.get('is_featured'), False),
+            'is_best_seller': parse_bool_flag(data.get('is_best_seller'), False),
+            'is_new_arrival': parse_bool_flag(data.get('is_new_arrival'), False),
+            'is_discovery_set': parse_bool_flag(data.get('is_discovery_set'), False),
+            'is_gift_set': parse_bool_flag(data.get('is_gift_set'), False),
+            'is_perfume_of_month': parse_bool_flag(data.get('is_perfume_of_month'), False),
+        }).execute()
+    except Exception as exc:
+        pg_code = getattr(exc, 'code', None) or (exc.args[0].get('code') if exc.args and isinstance(exc.args[0], dict) else None)
+        if pg_code == '23505':
+            raise ConflictError('A fragrance with this slug already exists.')
+        raise
     product = prod_res.data[0]
 
     # Create default variant if provided
     sku = str(data.get('sku') or f"AF-{slug[:8].upper()}-50").strip().upper()
     size_ml = _parse_int(data.get('size_ml') if data.get('size_ml') not in (None, '') else 50, 'Size (ml)', min_value=1)
     stock_qty = _parse_int(data.get('stock_quantity') if data.get('stock_quantity') not in (None, '') else 0, 'Stock quantity', min_value=0)
-    var_res = sb.table('product_variants').insert({
-        'product_id': product['id'],
-        'sku': sku,
-        'size_ml': size_ml,
-        'size_label': f'{size_ml} ml',
-        'price': base_price,
-        'compare_at_price': compare_at_price,
-        'is_active': True,
-    }).execute()
+    try:
+        var_res = sb.table('product_variants').insert({
+            'product_id': product['id'],
+            'sku': sku,
+            'size_ml': size_ml,
+            'size_label': f'{size_ml} ml',
+            'price': base_price,
+            'compare_at_price': compare_at_price,
+            'is_active': True,
+        }).execute()
+    except Exception as exc:
+        pg_code = getattr(exc, 'code', None) or (exc.args[0].get('code') if exc.args and isinstance(exc.args[0], dict) else None)
+        sb.table('products').delete().eq('id', product['id']).execute()
+        if pg_code == '23505':
+            raise ConflictError('A variant with this SKU already exists.')
+        raise
     variant = var_res.data[0]
     sb.table('inventory').insert({'variant_id': variant['id'], 'stock_quantity': stock_qty, 'reserved_quantity': 0}).execute()
     sb.table('inventory_movements').insert({
@@ -470,7 +534,7 @@ def api_update_or_archive_product(product_id):
         elif k in {'category_id', 'collection_id'}:
             updates[k] = v or None
         elif k in {'is_published', 'is_archived', 'is_featured', 'is_best_seller', 'is_new_arrival', 'is_perfume_of_month', 'is_gift_set', 'is_discovery_set'}:
-            updates[k] = bool(v)
+            updates[k] = parse_bool_flag(v, False)
         else:
             updates[k] = v
     if not updates:
@@ -519,15 +583,21 @@ def api_create_variant(product_id):
         else None
     )
     size_label = str(data.get('size_label') or f'{size_ml} ml').strip()
-    var_res = sb.table('product_variants').insert({
-        'product_id': product_id,
-        'sku': sku,
-        'size_ml': size_ml,
-        'size_label': size_label,
-        'price': price,
-        'compare_at_price': compare_at,
-        'is_active': bool(data.get('is_active', True)),
-    }).execute()
+    try:
+        var_res = sb.table('product_variants').insert({
+            'product_id': product_id,
+            'sku': sku,
+            'size_ml': size_ml,
+            'size_label': size_label,
+            'price': price,
+            'compare_at_price': compare_at,
+            'is_active': parse_bool_flag(data.get('is_active'), True),
+        }).execute()
+    except Exception as exc:
+        pg_code = getattr(exc, 'code', None) or (exc.args[0].get('code') if exc.args and isinstance(exc.args[0], dict) else None)
+        if pg_code == '23505':
+            raise ConflictError('A variant with this SKU or size already exists for this fragrance.')
+        raise
     variant = var_res.data[0]
     sb.table('inventory').insert({
         'variant_id': variant['id'],
@@ -811,6 +881,44 @@ def api_update_order_status(order_id):
     if data.get('payment_status') in {'paid', 'refunded', 'cod_pending'}:
         updates['payment_status'] = data['payment_status']
 
+    existing_order_res = (
+        sb.table('orders')
+        .select('id, status, payment_method, payment_status')
+        .eq('id', order_id)
+        .limit(1)
+        .execute()
+    )
+    if not existing_order_res.data:
+        raise NotFoundError('Order not found.')
+    existing_order = existing_order_res.data[0]
+
+    if (
+        updates.get('payment_status') == 'paid'
+        and existing_order.get('payment_method') == 'razorpay'
+        and existing_order.get('payment_status') != 'paid'
+    ):
+        pay_res = (
+            sb.table('payments')
+            .select('razorpay_order_id, razorpay_payment_id')
+            .eq('order_id', order_id)
+            .eq('gateway', 'razorpay')
+            .order('created_at', desc=True)
+            .limit(1)
+            .execute()
+        )
+        if pay_res.data and pay_res.data[0].get('razorpay_order_id'):
+            sb.rpc(
+                'verify_payment_atomic',
+                {
+                    'p_event_id': f'admin_mark_paid:{order_id}',
+                    'p_event_type': 'admin.manual_paid',
+                    'p_razorpay_order_id': pay_res.data[0]['razorpay_order_id'],
+                    'p_razorpay_payment_id': pay_res.data[0].get('razorpay_payment_id') or f'manual_{order_id[:8]}',
+                    'p_signature_verified': True,
+                    'p_payload': {'admin_email': session.get('admin_email')},
+                },
+            ).execute()
+
     res = sb.table('orders').update(updates).eq('id', order_id).execute()
     if not res.data:
         raise NotFoundError('Order not found.')
@@ -826,6 +934,17 @@ def api_update_order_status(order_id):
     }).execute()
     _audit(sb, 'update_order_status', 'orders', order_id, updates)
     return api_ok(res.data[0], message='Order updated.')
+
+
+def _parse_optional_iso_datetime(raw, field_name):
+    if raw in (None, ''):
+        return None
+    val = str(raw).strip()
+    try:
+        datetime.fromisoformat(val.replace('Z', '+00:00'))
+    except ValueError:
+        raise ValidationError(f'{field_name} must be a valid ISO date/time.')
+    return val
 
 
 @admin_bp.route('/api/v1/admin/coupons', methods=['POST'])
@@ -866,9 +985,11 @@ def api_create_coupon():
         'Per-customer limit',
         min_value=1,
     )
+    starts_at = _parse_optional_iso_datetime(data.get('starts_at'), 'Start date')
+    expires_at = _parse_optional_iso_datetime(data.get('expires_at'), 'Expiry date')
 
     sb = get_supabase_admin()
-    res = sb.table('coupons').upsert({
+    coupon_row = {
         'code': code,
         'description': str(data.get('description') or ''),
         'discount_type': discount_type,
@@ -877,9 +998,12 @@ def api_create_coupon():
         'max_discount_amount': max_discount,
         'max_redemptions': max_redemptions,
         'per_customer_limit': per_customer_limit,
-        'expires_at': data.get('expires_at') or None,
-        'is_active': bool(data.get('is_active', True)),
-    }, on_conflict='code').execute()
+        'expires_at': expires_at,
+        'is_active': parse_bool_flag(data.get('is_active'), True),
+    }
+    if starts_at is not None:
+        coupon_row['starts_at'] = starts_at
+    res = sb.table('coupons').upsert(coupon_row, on_conflict='code').execute()
     _audit(sb, 'save_coupon', 'coupons', code)
     return api_ok(res.data[0], message='Coupon saved.', status_code=201)
 
@@ -899,9 +1023,11 @@ def api_update_coupon(coupon_id):
     data = request.get_json(silent=True) or {}
     updates = {}
     if 'is_active' in data:
-        updates['is_active'] = bool(data['is_active'])
+        updates['is_active'] = parse_bool_flag(data['is_active'], True)
+    if 'starts_at' in data:
+        updates['starts_at'] = _parse_optional_iso_datetime(data['starts_at'], 'Start date')
     if 'expires_at' in data:
-        updates['expires_at'] = data['expires_at'] or None
+        updates['expires_at'] = _parse_optional_iso_datetime(data['expires_at'], 'Expiry date')
     if 'max_redemptions' in data:
         updates['max_redemptions'] = (
             _parse_int(data['max_redemptions'], 'Max redemptions', min_value=1)
@@ -953,14 +1079,19 @@ def api_update_setting(key):
     if key == 'commerce_rules':
         if not isinstance(value, dict):
             raise ValidationError('Commerce rules must be a JSON object.')
+        value = dict(value)
         if 'gst_rate' in value:
-            _parse_float(value['gst_rate'], 'GST rate', min_value=0, max_value=0.5)
+            value['gst_rate'] = _parse_float(value['gst_rate'], 'GST rate', min_value=0, max_value=0.5)
         if 'shipping_fee' in value:
-            _parse_float(value['shipping_fee'], 'Shipping fee', min_value=0)
+            value['shipping_fee'] = _parse_float(value['shipping_fee'], 'Shipping fee', min_value=0)
         if 'free_shipping_threshold' in value:
-            _parse_float(value['free_shipping_threshold'], 'Free shipping threshold', min_value=0)
+            value['free_shipping_threshold'] = _parse_float(value['free_shipping_threshold'], 'Free shipping threshold', min_value=0)
         if 'cod_max_amount' in value:
-            _parse_float(value['cod_max_amount'], 'COD max amount', min_value=0)
+            value['cod_max_amount'] = _parse_float(value['cod_max_amount'], 'COD max amount', min_value=0)
+        if 'gst_inclusive' in value:
+            value['gst_inclusive'] = parse_bool_flag(value['gst_inclusive'], True)
+        if 'cod_enabled' in value:
+            value['cod_enabled'] = parse_bool_flag(value['cod_enabled'], False)
     sb = get_supabase_admin()
     res = sb.table('site_settings').upsert({
         'key': key,
@@ -1014,7 +1145,9 @@ def api_create_banner():
 def api_update_or_delete_banner(banner_id):
     sb = get_supabase_admin()
     if request.method == 'DELETE':
-        sb.table('homepage_banners').delete().eq('id', banner_id).execute()
+        res = sb.table('homepage_banners').delete().eq('id', banner_id).execute()
+        if not res.data:
+            raise NotFoundError('Banner not found.')
         _audit(sb, 'delete_banner', 'homepage_banners', banner_id)
         return api_ok({}, message='Banner deleted.')
 
@@ -1094,39 +1227,6 @@ def api_list_audit_logs():
 @admin_required()
 def api_list_customers():
     sb = get_supabase_admin()
-    orders = sb.table('orders').select('user_id, guest_email, customer_name, customer_phone, grand_total, created_at').execute().data or []
+    orders = sb.table('orders').select('user_id, guest_email, customer_name, customer_phone, status, grand_total, created_at').execute().data or []
     profiles = sb.table('profiles').select('id, email, full_name, phone, created_at').order('created_at', desc=True).execute().data or []
-    by_key = {}
-    for p in profiles:
-        key = p.get('id') or str(p.get('email') or '').strip().lower()
-        if not key:
-            continue
-        by_key[key] = {
-            'id': p.get('id'),
-            'email': p.get('email') or '',
-            'full_name': p.get('full_name') or '',
-            'phone': p.get('phone') or '',
-            'order_count': 0,
-            'total_spent': 0.0,
-            'last_order_at': None,
-        }
-    for o in orders:
-        key = o.get('user_id') or str(o.get('guest_email') or '').strip().lower()
-        if not key:
-            continue
-        rec = by_key.setdefault(key, {
-            'id': o.get('user_id'),
-            'email': o.get('guest_email') or '',
-            'full_name': o.get('customer_name') or '',
-            'phone': o.get('customer_phone') or '',
-            'order_count': 0,
-            'total_spent': 0.0,
-            'last_order_at': None,
-        })
-        rec['order_count'] += 1
-        rec['total_spent'] = round(rec['total_spent'] + float(o.get('grand_total') or 0), 2)
-        created = o.get('created_at')
-        if created and (not rec['last_order_at'] or created > rec['last_order_at']):
-            rec['last_order_at'] = created
-    customers = sorted(by_key.values(), key=lambda c: c['total_spent'], reverse=True)
-    return api_ok(customers)
+    return api_ok(_aggregate_customers(orders, profiles))

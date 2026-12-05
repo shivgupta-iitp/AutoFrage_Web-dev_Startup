@@ -425,3 +425,99 @@ class ProductionReadinessTests(unittest.TestCase):
         ord_res = self.client.get('/api/v1/admin/orders?limit=1&offset=0')
         self.assertEqual(ord_res.status_code, 200)
         self.assertEqual(len(ord_res.get_json()['data']), 1)
+
+    def test_validation_rate_limit_html_and_pg_error_mapping(self):
+        # 1. Boolean / float quantity and rating rejected with 422
+        self.assertEqual(
+            self.client.post('/api/v1/cart/items', json={'variant_id': 'var-1', 'quantity': True}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post('/api/v1/cart/items', json={'variant_id': 'var-1', 'quantity': 1.5}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post(
+                '/api/v1/products/prod-1/reviews',
+                json={
+                    'reviewer_name': 'Tester',
+                    'reviewer_email': 'tester@example.com',
+                    'rating': True,
+                    'body': 'Long enough review body for testing.',
+                },
+            ).status_code,
+            422,
+        )
+
+        # 2. String "false" in commerce_rules must evaluate False
+        from app.services.pricing_service import calculate_order_totals
+
+        totals = calculate_order_totals(
+            [{'product_id': 'p1', 'category_id': 'c1', 'unit_price': 1000.0, 'quantity': 1}],
+            {'cod_enabled': 'false', 'gst_inclusive': 'false', 'gst_rate': 0.18, 'shipping_fee': 0, 'free_shipping_threshold': 0},
+        )
+        self.assertFalse(totals['cod_eligible'])
+        self.assertFalse(totals['gst_inclusive'])
+
+        # 3. Admin endpoints: delete missing banner -> 404, invalid coupon date -> 422, customers exclude cancelled spend
+        self.db.tables['orders'].append({
+            'id': 'ord-cancelled-spend',
+            'order_number': 'AF-2026-CANC1',
+            'guest_email': 'guest1@autofrag.in',
+            'customer_name': 'Guest One',
+            'customer_phone': '9876543210',
+            'grand_total': 5000.0,
+            'status': 'cancelled',
+            'payment_status': 'failed',
+            'created_at': '2026-12-04T12:00:00Z',
+        })
+        with self.client.session_transaction() as sess:
+            sess['test_user'] = {'id': 'admin-1', 'email': 'admin@autofrag.in'}
+            sess['test_admin_role'] = 'super_admin'
+
+        self.assertEqual(self.client.delete('/api/v1/admin/banners/nonexistent-banner').status_code, 404)
+        self.assertEqual(
+            self.client.post(
+                '/api/v1/admin/coupons',
+                json={'code': 'BADDATE', 'discount_type': 'percentage', 'discount_value': 10, 'expires_at': 'not-a-date'},
+            ).status_code,
+            422,
+        )
+        custs = self.client.get('/api/v1/admin/customers').get_json()['data']
+        guest_rec = next(c for c in custs if c['email'] == 'guest1@autofrag.in')
+        self.assertEqual(guest_rec['total_spent'], 0.0)
+
+        # 4. PostgREST 22P02 / 23505 error mapping returns 404/422/409 instead of 500
+        class FakePgErr(Exception):
+            def __init__(self, code):
+                self.code = code
+                super().__init__(f'PG error {code}')
+
+        with patch('app.blueprints.reviews.routes.get_supabase_admin') as mock_sb:
+            mock_sb.return_value.table.return_value.select.return_value.eq.return_value.eq.return_value.order.return_value.execute.side_effect = FakePgErr('22P02')
+            res_22p02 = self.client.get('/api/v1/products/bad-uuid/reviews')
+            self.assertEqual(res_22p02.status_code, 404)
+
+        # 5. GET /admin/login is not rate-limited; POST throttling returns HTML 429
+        limiter.reset()
+        with patch.dict(os.environ, {'SUPABASE_URL': ''}), patch('app.extensions.create_client', None):
+            html_rl_app = create_app(
+                'development',
+                config_overrides={
+                    'TESTING': False,
+                    'WTF_CSRF_ENABLED': False,
+                    'DATABASE_MIGRATION': False,
+                    'SUPABASE_URL': '',
+                    'SECRET_KEY': 'html-rl-key',
+                },
+            )
+        html_rl_app.extensions['supabase_admin'] = self.db
+        html_rl_app.extensions['supabase_anon'] = self.db
+        hc = html_rl_app.test_client()
+        for _ in range(25):
+            self.assertEqual(hc.get('/admin/login').status_code, 200)
+        for _ in range(20):
+            self.assertEqual(hc.post('/admin/login', data={'email': 'a@b.com', 'password': 'wrong'}).status_code, 401)
+        throttled_login = hc.post('/admin/login', data={'email': 'a@b.com', 'password': 'wrong'})
+        self.assertEqual(throttled_login.status_code, 429)
+        self.assertIn(b'text/html', throttled_login.content_type.encode('utf-8'))

@@ -10,6 +10,7 @@ from app.extensions import get_razorpay_client, get_supabase_admin
 from app.services.cart_service import get_cart_summary
 from app.services.content_service import get_public_site_settings
 from app.services.pricing_service import calculate_order_totals
+from app.utils.cache import storefront_cache
 from app.utils.responses import AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.validators.schemas import validate_address_payload, validate_email
 
@@ -53,9 +54,52 @@ def create_checkout_order(payload, user_id=None, guest_token=None):
 
     idempotency_key = str(payload.get('idempotency_key') or '').strip()[:100] or None
     order_notes = str(payload.get('order_notes') or '').strip()[:500]
+    sb = get_supabase_admin()
 
     cart_summary = get_cart_summary(user_id=user_id, guest_token=guest_token, customer_email=email)
     if not cart_summary['items']:
+        if idempotency_key:
+            existing_res = (
+                sb.table('orders')
+                .select('id, order_number, payment_method, payment_status, grand_total, guest_email')
+                .eq('idempotency_key', idempotency_key)
+                .limit(1)
+                .execute()
+            )
+            existing = existing_res.data[0] if existing_res.data else None
+            if existing and str(existing.get('guest_email') or '').strip().lower() == email:
+                replay_res = {
+                    'order_id': existing['id'],
+                    'order_number': existing['order_number'],
+                    'payment_method': existing.get('payment_method') or payment_method,
+                    'payment_status': existing.get('payment_status') or 'cod_pending',
+                    'grand_total': float(existing.get('grand_total') or 0),
+                    'currency': 'INR',
+                }
+                if replay_res['payment_method'] == 'razorpay':
+                    rzp_key_id = current_app.config.get('RAZORPAY_KEY_ID', '')
+                    pay_res = (
+                        sb.table('payments')
+                        .select('razorpay_order_id, currency')
+                        .eq('order_id', existing['id'])
+                        .eq('gateway', 'razorpay')
+                        .order('created_at', desc=True)
+                        .limit(1)
+                        .execute()
+                    )
+                    if pay_res.data and pay_res.data[0].get('razorpay_order_id'):
+                        replay_res['razorpay'] = {
+                            'key_id': rzp_key_id,
+                            'order_id': pay_res.data[0]['razorpay_order_id'],
+                            'amount_paise': int(round(replay_res['grand_total'] * 100)),
+                            'currency': pay_res.data[0].get('currency') or 'INR',
+                            'prefill': {
+                                'name': address['full_name'],
+                                'email': email,
+                                'contact': address['phone'],
+                            },
+                        }
+                return replay_res
         raise ValidationError('Your shopping bag is empty.')
 
     # Verify stock availability on every item before calling RPC
@@ -67,7 +111,6 @@ def create_checkout_order(payload, user_id=None, guest_token=None):
 
     settings = get_public_site_settings()
     commerce_rules = settings.get('commerce_rules', {})
-    sb = get_supabase_admin()
 
     coupon_obj = cart_summary.get('applied_coupon')
     customer_redemptions = 0
@@ -92,6 +135,10 @@ def create_checkout_order(payload, user_id=None, guest_token=None):
     rzp = None
     rzp_key_id = ''
     if payment_method == 'razorpay':
+        if int(round(float(totals['grand_total']) * 100)) < 100:
+            raise ValidationError(
+                'Online Razorpay payment requires a payable total of at least ₹1. Please select Cash on Delivery or adjust your coupon.'
+            )
         rzp = get_razorpay_client()
         rzp_key_id = current_app.config.get('RAZORPAY_KEY_ID', '')
         if rzp is None or not rzp_key_id or rzp_key_id.startswith('rzp_test_your'):
@@ -156,6 +203,7 @@ def create_checkout_order(payload, user_id=None, guest_token=None):
         )
 
     order_result = rpc_res.data
+    storefront_cache.invalidate('catalog:')
     result = {
         'order_id': order_result['order_id'],
         'order_number': order_result['order_number'],
@@ -213,6 +261,7 @@ def create_checkout_order(payload, user_id=None, guest_token=None):
                 ).execute()
             except Exception as cancel_exc:
                 logger.warning('Best-effort cancel_order_atomic failed for %s: %s', order_result['order_id'], cancel_exc)
+            storefront_cache.invalidate('catalog:')
             raise AppError(
                 'Unable to initialize online payment right now. Please try again.',
                 status_code=502,
@@ -294,6 +343,7 @@ def verify_and_complete_razorpay_payment(payload, user_id=None, guest_token=None
     except Exception as exc:
         logger.warning('Cart clear after verified payment failed: %s', exc)
 
+    storefront_cache.invalidate('catalog:')
     order_row = sb.table('orders').select('order_number, status, payment_status').eq('id', order_id).limit(1).execute()
     order_info = order_row.data[0] if order_row.data else {}
     return {
@@ -314,7 +364,9 @@ def process_razorpay_webhook(raw_body, signature_header, event_payload):
     payment_entity = ((event_payload.get('payload') or {}).get('payment') or {}).get('entity') or {}
     rzp_order_id = payment_entity.get('order_id') or ''
     rzp_payment_id = payment_entity.get('id') or ''
-    event_id = event_payload.get('account_id', '') + ':' + event_type + ':' + (rzp_payment_id or str(event_payload.get('created_at', '')))
+    body_bytes = raw_body if isinstance(raw_body, bytes) else str(raw_body or '').encode('utf-8')
+    suffix_id = rzp_payment_id or str(event_payload.get('created_at', '')) or hashlib.sha256(body_bytes).hexdigest()[:16]
+    event_id = event_payload.get('account_id', '') + ':' + event_type + ':' + suffix_id
 
     sb = get_supabase_admin()
     if event_type in {'payment.captured', 'order.paid'}:
@@ -331,14 +383,19 @@ def process_razorpay_webhook(raw_body, signature_header, event_payload):
                 expected_currency = str(pay_lookup.data[0].get('currency') or 'INR').upper()
                 actual_amount = payment_entity.get('amount')
                 actual_currency = str(payment_entity.get('currency') or expected_currency).upper()
-                if actual_amount is not None and int(actual_amount) != expected_paise:
-                    logger.warning(
-                        'Razorpay webhook amount mismatch for order %s: expected=%s got=%s',
-                        rzp_order_id,
-                        expected_paise,
-                        actual_amount,
-                    )
-                    raise ForbiddenError('Payment amount mismatch.')
+                if actual_amount is not None:
+                    try:
+                        actual_paise = int(actual_amount)
+                    except (TypeError, ValueError):
+                        raise ValidationError('Invalid payment amount in webhook payload.')
+                    if actual_paise != expected_paise:
+                        logger.warning(
+                            'Razorpay webhook amount mismatch for order %s: expected=%s got=%s',
+                            rzp_order_id,
+                            expected_paise,
+                            actual_amount,
+                        )
+                        raise ForbiddenError('Payment amount mismatch.')
                 if actual_currency != expected_currency:
                     logger.warning(
                         'Razorpay webhook currency mismatch for order %s: expected=%s got=%s',
@@ -358,6 +415,7 @@ def process_razorpay_webhook(raw_body, signature_header, event_payload):
                 'p_payload': event_payload,
             },
         ).execute()
+        storefront_cache.invalidate('catalog:')
         return res.data
     elif event_type == 'payment.failed' and rzp_order_id:
         existing = sb.table('payment_events').select('id').eq('event_id', event_id).limit(1).execute()

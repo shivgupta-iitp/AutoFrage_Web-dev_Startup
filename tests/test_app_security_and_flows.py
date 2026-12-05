@@ -762,6 +762,78 @@ class AppIntegrationTests(unittest.TestCase):
         news_list = self.client.get('/api/v1/admin/newsletter')
         self.assertEqual(news_list.status_code, 200)
 
+    def test_home_reviews_route_aliases_shop_per_page_and_cod_idempotency(self):
+        # 1. Approved guest review renders reviewer_name on homepage and caches cleanly
+        self.db.tables['reviews'].append({
+            'id': 'rev-guest-home',
+            'product_id': 'prod-1',
+            'reviewer_name': 'Meera Guest',
+            'reviewer_email': 'meera.guest@example.com',
+            'rating': 5,
+            'title': 'Exquisite Longevity',
+            'body': 'Lasted all evening with warm saffron.',
+            'is_verified_purchase': True,
+            'status': 'approved',
+            'created_at': '2026-12-05T10:00:00Z',
+        })
+        home = self.client.get('/')
+        self.assertEqual(home.status_code, 200)
+        self.assertIn(b'Meera Guest', home.data)
+        self.assertIn(b'Exquisite Longevity', home.data)
+
+        # 2. Route aliases /story and /products/<slug> redirect cleanly
+        self.assertEqual(self.client.get('/story').status_code, 301)
+        self.assertEqual(self.client.get('/products/velvet-saffron').status_code, 301)
+
+        # 3. /shop honors per_page and renders pagination links when needed
+        shop_paged = self.client.get('/shop?per_page=1&page=1')
+        self.assertEqual(shop_paged.status_code, 200)
+        self.assertIn(b'Showing 1 of', shop_paged.data)
+
+        # 4. COD idempotent replay works even after cart is cleared by initial COD checkout
+        self.client.post('/api/v1/cart/items', json={'variant_id': 'var-1', 'quantity': 1})
+        cod_payload = {
+            'full_name': 'Karan Rao',
+            'email': 'karan@example.com',
+            'phone': '9876543210',
+            'address_line1': '15 Brigade Road',
+            'city': 'Bengaluru',
+            'state': 'Karnataka',
+            'pincode': '560001',
+            'payment_method': 'cod',
+            'idempotency_key': 'cod-replay-after-clear',
+        }
+        first = self.client.post('/api/v1/checkout/orders', json=cod_payload)
+        self.assertEqual(first.status_code, 201)
+        replay = self.client.post('/api/v1/checkout/orders', json=cod_payload)
+        self.assertEqual(replay.status_code, 201)
+        self.assertEqual(first.get_json()['data']['order_id'], replay.get_json()['data']['order_id'])
+
+        # 5. Zero-total Razorpay order is rejected cleanly with 422 instead of 502
+        self.db.tables['site_settings'].append({
+            'key': 'commerce_rules',
+            'value': {'shipping_fee': 0, 'free_shipping_threshold': 0, 'gst_rate': 0.18, 'gst_inclusive': True, 'cod_enabled': True, 'cod_max_amount': 15000},
+            'is_public': True,
+        })
+        self.db.tables['coupons'].append({
+            'id': 'coup-free',
+            'code': 'FREE100',
+            'discount_type': 'percentage',
+            'discount_value': 100,
+            'min_purchase_amount': 0,
+            'per_customer_limit': 5,
+            'redemption_count': 0,
+            'is_active': True,
+        })
+        self.client.post('/api/v1/cart/items', json={'variant_id': 'var-1', 'quantity': 1})
+        self.client.post('/api/v1/cart/coupon', json={'code': 'FREE100'})
+        zero_rzp = self.client.post('/api/v1/checkout/orders', json={
+            **cod_payload,
+            'payment_method': 'razorpay',
+            'idempotency_key': 'zero-rzp-1',
+        })
+        self.assertEqual(zero_rzp.status_code, 422)
+
 
 if __name__ == '__main__':
     unittest.main()

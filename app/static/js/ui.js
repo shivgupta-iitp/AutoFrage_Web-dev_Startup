@@ -79,6 +79,7 @@ export function renderCartDrawer(summary) {
             <a href="/checkout" class="btn-primary">Checkout</a>
         </div>
     `;
+    document.dispatchEvent(new CustomEvent('autofrag:cart-updated', { detail: summary }));
 }
 
 export async function refreshCartDrawer() {
@@ -101,12 +102,26 @@ export function openDrawer(id) {
     const el = document.getElementById(id);
     const backdrop = document.getElementById('drawer-backdrop');
     if (!el) return;
-    if (!document.querySelector('.drawer.open, .modal-overlay.open')) {
+    const currentlyOpen = document.querySelectorAll('.drawer.open, .modal-overlay.open');
+    if (!currentlyOpen.length) {
         lastFocusedTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    } else {
+        currentlyOpen.forEach((openEl) => {
+            if (openEl !== el) {
+                openEl.classList.remove('open');
+                openEl.setAttribute('aria-hidden', 'true');
+            }
+        });
     }
     el.classList.add('open');
     el.setAttribute('aria-hidden', 'false');
+    document.querySelectorAll('[data-open-drawer]').forEach((trig) => {
+        if (trig.hasAttribute('aria-expanded')) {
+            trig.setAttribute('aria-expanded', trig.getAttribute('data-open-drawer') === id ? 'true' : 'false');
+        }
+    });
     if (backdrop) backdrop.classList.add('open');
+    document.body.style.overflow = 'hidden';
 
     const focusTarget = id === 'search-modal'
         ? document.getElementById('global-search-input')
@@ -125,8 +140,12 @@ export function closeAllDrawers() {
         el.classList.remove('open');
         el.setAttribute('aria-hidden', 'true');
     });
+    document.querySelectorAll('[data-open-drawer][aria-expanded]').forEach((trig) => {
+        trig.setAttribute('aria-expanded', 'false');
+    });
     const backdrop = document.getElementById('drawer-backdrop');
     if (backdrop) backdrop.classList.remove('open');
+    document.body.style.overflow = '';
     if (hadOpen && lastFocusedTrigger && document.contains(lastFocusedTrigger)) {
         lastFocusedTrigger.focus();
     }
@@ -163,6 +182,10 @@ function syncWishlistButtons() {
         const active = saved.includes(pid);
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (btn.classList.contains('wishlist-fab') || btn.classList.contains('icon-square')) {
+            btn.innerHTML = active ? '&#9829;' : '&#9825;';
+            btn.setAttribute('aria-label', active ? 'Remove from saved fragrances' : 'Save to wishlist');
+        }
     });
 }
 
@@ -223,6 +246,8 @@ async function renderWishlistDrawer() {
 
 document.addEventListener('DOMContentLoaded', () => {
     syncWishlistButtons();
+    if (window.__autofragUiInitialized) return;
+    window.__autofragUiInitialized = true;
 
     // Drawer triggers (fetch cart drawer contents on open rather than every page load)
     document.querySelectorAll('[data-open-drawer]').forEach((btn) => {
@@ -242,9 +267,48 @@ document.addEventListener('DOMContentLoaded', () => {
     const backdrop = document.getElementById('drawer-backdrop');
     if (backdrop) backdrop.addEventListener('click', closeAllDrawers);
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeAllDrawers();
+    document.querySelectorAll('.modal-overlay').forEach((overlay) => {
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeAllDrawers();
+        });
     });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeAllDrawers();
+            return;
+        }
+        if (e.key === 'Tab') {
+            const activeContainer = document.querySelector('.modal-overlay.open, .drawer.open');
+            if (!activeContainer) return;
+            const focusables = Array.from(
+                activeContainer.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+            ).filter((node) => node.offsetParent !== null);
+            if (!focusables.length) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+            }
+        }
+    });
+
+    const dropdown = document.querySelector('.nav-item-dropdown');
+    const dropdownTrigger = dropdown?.querySelector('.nav-dropdown-trigger');
+    if (dropdown && dropdownTrigger) {
+        dropdown.addEventListener('mouseenter', () => dropdownTrigger.setAttribute('aria-expanded', 'true'));
+        dropdown.addEventListener('mouseleave', () => dropdownTrigger.setAttribute('aria-expanded', 'false'));
+        dropdown.addEventListener('focusin', () => dropdownTrigger.setAttribute('aria-expanded', 'true'));
+        dropdown.addEventListener('focusout', (e) => {
+            if (!dropdown.contains(e.relatedTarget)) {
+                dropdownTrigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
 
     // Cart drawer quantity / remove delegation
     const cartBody = document.getElementById('cart-drawer-body');
@@ -351,12 +415,6 @@ document.addEventListener('DOMContentLoaded', () => {
         searchInput.addEventListener('input', () => {
             clearTimeout(searchTimer);
             searchTimer = setTimeout(runLiveSearch, 140);
-        });
-        searchInput.addEventListener('keyup', (e) => {
-            if (e.key !== 'Enter') {
-                clearTimeout(searchTimer);
-                searchTimer = setTimeout(runLiveSearch, 140);
-            }
         });
     }
 

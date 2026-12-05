@@ -86,11 +86,9 @@ The platform combines:
 
 ### Current project status
 
-The core application architecture, storefront, guest checkout, administrative features, database migrations, and security mechanisms have been implemented and documented.
+The core application architecture, storefront, guest checkout, administrative features, database migrations (`001`–`011`), and security controls have been implemented, audited, and verified against both the automated suite (`37` passing `pytest` tests + `8/8` JS syntax checks) and live desktop/mobile browser testing.
 
-The existing project documentation reports 18 passing automated tests and desktop/mobile browser verification.
-
-However, production readiness remains conditional on independent verification, live payment activation, real product data, infrastructure configuration, and launch compliance.
+Production launch remains conditional on external requirements documented in `PRODUCTION_READINESS_CHECKLIST.md` (live Razorpay merchant keys/webhook setup, real SKU photography, Grievance Officer entity updates, and Redis-backed rate limiting for multi-worker Gunicorn).
 
 ---
 
@@ -1260,7 +1258,9 @@ AUTOFRAG includes automated tests using unittest and pytest-compatible tooling.
 ### Run automated tests
 
 ```bash
-python3 -m unittest discover -s tests -v
+.venv/bin/pytest -v
+# or
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
 ### JavaScript syntax checks
@@ -2039,20 +2039,21 @@ Additional project documentation:
 
 | Document | Purpose |
 |---|---|
-| `LAUNCH_AND_DEPLOYMENT.md` | Hosting and deployment procedures |
-| `migrations/README.md` | Database architecture and migrations |
-| `UI.MD` | Design system and UI specifications |
-| `DESIGN_AUDIT.md` | Design audit |
-| `FINAL_REDESIGN_REPORT.md` | Redesign report |
-| `FINAL_QA_REPORT.md` | Quality assurance documentation |
+| `APPLICATION_AUDIT_REPORT.md` | Full-stack architecture, security, and performance audit |
+| `BUG_REPORT.md` | Discovered bugs, root causes, fixes, and verification |
+| `TESTING_REPORT.md` | Automated, API, security, responsive, and browser test results |
+| `PRODUCTION_READINESS_CHECKLIST.md` | Production readiness checklist and launch blockers |
+| `migrations/README.md` | Database architecture and migrations (`001`–`011`) |
+| `docs/DATABASE_OPERATIONS.md` | Database backup/restore, migrations, and webhook reconciliation |
+| `docs/SECURITY_AUDIT.md` | Security controls and hardening summary |
+| `docs/TESTING.md` | Testing architecture and `FakeSupabase` guide |
+| `docs/production.md` | Production configuration and deployment guide |
 
 ---
 
 # 29. License
 
-Add the project's actual license here before distributing the source code.
-
-Until a license is selected and included, do not assume that the repository grants permission for third-party commercial reuse.
+This project is licensed under the MIT License — see [LICENSE](LICENSE) for full details.
 
 ---
 

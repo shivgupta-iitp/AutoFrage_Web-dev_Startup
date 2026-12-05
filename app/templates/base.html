@@ -66,7 +66,7 @@
 
     <header class="site-header">
         <nav class="nav-container" aria-label="Main navigation">
-            <button type="button" class="mobile-menu-btn" data-open-drawer="mobile-nav-drawer" aria-label="Open navigation menu">&#9776;</button>
+            <button type="button" class="mobile-menu-btn" data-open-drawer="mobile-nav-drawer" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open navigation menu">&#9776;</button>
             <a href="{{ url_for('store.home') }}" class="brand-logo">AUTOFRAG</a>
 
             <ul class="nav-links">
@@ -75,7 +75,7 @@
                 <li><a href="{{ url_for('store.shop', gender='women') }}">Women's</a></li>
                 <li><a href="{{ url_for('store.shop', gender='unisex') }}">Unisex</a></li>
                 <li class="nav-item-dropdown">
-                    <a href="{{ url_for('store.collections_index') }}" class="nav-dropdown-trigger" aria-haspopup="true">Collections &#9662;</a>
+                    <a href="{{ url_for('store.collections_index') }}" class="nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false">Collections &#9662;</a>
                     <div class="nav-mega-menu" role="menu">
                         <div class="mega-menu-col">
                             <span class="mega-heading">House Collections</span>
@@ -246,6 +246,14 @@
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+    <script type="importmap">
+    {
+      "imports": {
+        "/static/js/ui.js": {{ url_for('static', filename='js/ui.js') | tojson }},
+        "/static/js/api.js": {{ url_for('static', filename='js/api.js') | tojson }}
+      }
+    }
+    </script>
     <script type="module" src="{{ url_for('static', filename='js/ui.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>

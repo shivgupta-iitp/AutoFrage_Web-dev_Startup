@@ -1,6 +1,6 @@
 # AUTOFRAG Supabase Migrations & Security Documentation
 
-Apply migrations in order (`001` through `010`) via the Supabase SQL Editor or Supabase CLI (`supabase db push`).
+Apply migrations in order (`001` through `011`) via the Supabase SQL Editor or Supabase CLI (`supabase db push`).
 
 ## Migration Index
 
@@ -16,6 +16,7 @@ Apply migrations in order (`001` through `010`) via the Supabase SQL Editor or S
 | `008_fix_legacy_orders_columns.sql` | Drops legacy `NOT NULL` constraints on `orders.total_amount` / `orders.shipping_address` and keeps them synced via trigger. |
 | `009_fix_legacy_orders_status_check.sql` | Aligns `orders_status_check` with full lifecycle (`pending`, `confirmed`, `packed`, `paid`, `shipped`, `delivered`, `cancelled`, `refunded`). |
 | `010_production_hardening.sql` | Restricts transactional RPC `EXECUTE` to `service_role`, hardens `is_admin()` against admin enumeration, hardens `create_order_atomic` / `verify_payment_atomic` / `cancel_order_atomic` (deterministic locks, replay/cancelled guards, coupon window/per-customer limits, coupon restoration on cancel, valid `order_deduct` reason), and adds missing indexes. |
+| `011_reviews_and_product_archive.sql` | Allows guest storefront reviews (`reviews.user_id` nullable, `reviewer_name`, `reviewer_email`, partial unique index on `(product_id, lower(reviewer_email))`) and adds `products.is_archived` + index. |
 
 ## Entity Relationship Summary
 

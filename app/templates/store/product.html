@@ -58,11 +58,13 @@
          data-product-price="{{ product.min_price }}">
 
     <div class="pd-gallery">
-        <img id="pdp-main-image" src="{{ product.image_url }}" alt="{{ product.name }}" title="Click to enlarge" role="button" tabindex="0" width="600" height="750">
+        <button type="button" id="pdp-zoom-trigger" class="pdp-zoom-btn" aria-label="Enlarge {{ product.name }} image">
+            <img id="pdp-main-image" src="{{ product.image_url }}" alt="{{ product.name }}" width="600" height="750">
+        </button>
         {% if product.images and product.images|length > 1 %}
         <div class="gallery-thumbs">
             {% for img in product.images %}
-            <button type="button" class="thumb-btn {% if loop.first %}active{% endif %}" data-gallery-thumb data-src="{{ img.image_url }}">
+            <button type="button" class="thumb-btn {% if loop.first %}active{% endif %}" data-gallery-thumb data-src="{{ img.image_url }}" aria-label="View gallery image {{ loop.index }}">
                 <img src="{{ img.image_url }}" alt="{{ img.alt_text or product.name }}">
             </button>
             {% endfor %}

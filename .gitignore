@@ -1,7 +1,11 @@
-# Environment & Secrets
+# Environment and secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.crt
+.python-version
 
 # Python
 __pycache__/
@@ -9,16 +13,63 @@ __pycache__/
 *$py.class
 *.so
 .Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+pip-wheel-metadata/
 venv/
 .venv/
 env/
 ENV/
 instance/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.hypothesis/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
+pytestdebug.log
 
-# Logs & OS
+# Databases and caches
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+.cache/
+
+# Logs and operating systems
 *.log
+*.pid
+*.pid.lock
 .DS_Store
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
+
+# Editors and tools
+.vscode/
+.idea/
+*.code-workspace
+.ropeproject/
+.history/
+*.swp
+*.swo

@@ -1,27 +1,110 @@
-import { apiFetch } from './api.js';
-import { showToast } from './ui.js';
+import { apiFetch, escapeHtml, formatInr } from './api.js';
+import { renderCartDrawer, showToast } from './ui.js';
+
+function makeIdempotencyKey() {
+    return crypto?.randomUUID ? crypto.randomUUID() : `af_${Date.now()}_${Math.random()}`;
+}
+
+function updateCheckoutSummaryUI(summary) {
+    if (!summary) return;
+    renderCartDrawer(summary);
+
+    const rowsEl = document.getElementById('checkout-summary-rows');
+    if (rowsEl) {
+        const shipLabel = Number(summary.shipping_fee || 0) === 0 ? 'Complimentary' : formatInr(summary.shipping_fee);
+        const gstLabel = `${summary.gst_inclusive ? 'Included GST' : 'GST'} (${summary.gst_rate_percent}%)`;
+        rowsEl.innerHTML = `
+            <div><span>Subtotal</span><strong>${formatInr(summary.subtotal)}</strong></div>
+            ${Number(summary.discount_total || 0) > 0 ? `<div class="discount"><span>Discount</span><strong>-${formatInr(summary.discount_total)}</strong></div>` : ''}
+            <div><span>Shipping</span><strong>${shipLabel}</strong></div>
+            <div><span>${escapeHtml(gstLabel)}</span><strong>${formatInr(summary.tax_total)}</strong></div>
+            <div class="total-row"><span>Grand Total</span><strong>${formatInr(summary.grand_total)}</strong></div>
+        `;
+    }
+
+    const clearBtn = document.getElementById('checkout-coupon-clear');
+    if (clearBtn) {
+        if (summary.applied_coupon?.code) {
+            clearBtn.textContent = `Remove coupon (${summary.applied_coupon.code})`;
+            clearBtn.hidden = false;
+        } else {
+            clearBtn.hidden = true;
+        }
+    }
+
+    const codContainer = document.getElementById('checkout-cod-container');
+    const rzpRadio = document.querySelector('input[name="payment_method"][value="razorpay"]');
+    const rzpEnabled = Boolean(rzpRadio && !rzpRadio.disabled);
+    if (codContainer) {
+        if (summary.cod_eligible) {
+            const shouldCheckCod = !rzpEnabled || Boolean(document.querySelector('input[name="payment_method"][value="cod"]:checked'));
+            codContainer.innerHTML = `
+                <label class="payment-option">
+                    <input type="radio" name="payment_method" value="cod" ${shouldCheckCod ? 'checked' : ''}>
+                    <div>
+                        <strong>Cash on Delivery (COD)</strong>
+                        <span>Available for eligible orders up to ${formatInr(summary.cod_max_amount)}</span>
+                    </div>
+                </label>
+            `;
+        } else {
+            codContainer.innerHTML = `<p class="muted-note">Cash on Delivery is unavailable for orders above ${formatInr(summary.cod_max_amount)}.</p>`;
+        }
+    }
+
+    const placeBtn = document.getElementById('place-order-btn');
+    if (placeBtn) {
+        const canPay = rzpEnabled || Boolean(summary.cod_eligible);
+        placeBtn.disabled = !canPay;
+        placeBtn.textContent = (!rzpEnabled && summary.cod_eligible)
+            ? `Place COD Order (${formatInr(summary.grand_total)})`
+            : `Pay & Place Order (${formatInr(summary.grand_total)})`;
+    }
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('checkout-form');
     if (!form) return;
 
-    const idempotencyKey = (crypto?.randomUUID ? crypto.randomUUID() : `af_${Date.now()}_${Math.random()}`);
+    let idempotencyKey = makeIdempotencyKey();
+    form.addEventListener('change', () => {
+        idempotencyKey = makeIdempotencyKey();
+    });
 
-    // Apply coupon from checkout
+    // Apply / clear coupon from checkout without reloading and wiping form inputs
     const couponForm = document.getElementById('checkout-coupon-form');
+    const clearCouponBtn = document.getElementById('checkout-coupon-clear');
+    const couponBtn = couponForm?.querySelector('button[type="submit"]');
+    async function applyCheckoutCoupon(code) {
+        if (couponBtn) couponBtn.disabled = true;
+        if (clearCouponBtn) clearCouponBtn.disabled = true;
+        try {
+            const res = await apiFetch('/api/v1/cart/coupon', {
+                method: 'POST',
+                body: JSON.stringify({ code }),
+            });
+            idempotencyKey = makeIdempotencyKey();
+            updateCheckoutSummaryUI(res.data);
+            showToast(res.message || 'Coupon updated.', 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            if (couponBtn) couponBtn.disabled = false;
+            if (clearCouponBtn) clearCouponBtn.disabled = false;
+        }
+    }
     if (couponForm) {
         couponForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const code = couponForm.querySelector('input[name="code"]')?.value || '';
-            try {
-                await apiFetch('/api/v1/coupons/validate', {
-                    method: 'POST',
-                    body: JSON.stringify({ code }),
-                });
-                window.location.reload();
-            } catch (err) {
-                showToast(err.message, 'error');
-            }
+            await applyCheckoutCoupon(code);
+        });
+    }
+    if (clearCouponBtn && couponForm) {
+        clearCouponBtn.addEventListener('click', async () => {
+            const input = couponForm.querySelector('input[name="code"]');
+            if (input) input.value = '';
+            await applyCheckoutCoupon('');
         });
     }
 
@@ -138,6 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 },
                 modal: {
                     ondismiss: () => {
+                        idempotencyKey = makeIdempotencyKey();
                         btn.disabled = false;
                         showToast('Payment window closed before completion.', 'info');
                     },

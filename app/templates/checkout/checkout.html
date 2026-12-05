@@ -21,7 +21,7 @@
             </div>
             <div class="form-row">
                 <label>10-Digit Indian Mobile Number
-                    <input type="tel" name="phone" pattern="(?:\+?91[\-\s]?)?[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="+91 9876543210" required>
+                    <input type="tel" name="phone" pattern="^(?:\+?91[\-\s()]?|0)?[6-9][0-9\s\-()]{9,}$" title="Enter a valid 10-digit Indian mobile number" placeholder="+91 9876543210" required>
                     <small class="field-error" data-field-error="phone" hidden></small>
                 </label>
                 <label>6-Digit PIN Code
@@ -51,7 +51,7 @@
             </label>
 
             <h3>Payment Method</h3>
-            <div class="payment-methods">
+            <div id="checkout-payment-methods" class="payment-methods">
                 <label class="payment-option {% if not razorpay_configured %}is-disabled{% endif %}">
                     <input type="radio" name="payment_method" value="razorpay" {% if razorpay_configured %}checked{% else %}disabled{% endif %}>
                     <div>
@@ -65,6 +65,7 @@
                         </span>
                     </div>
                 </label>
+                <div id="checkout-cod-container">
                 {% if cart.cod_eligible %}
                 <label class="payment-option">
                     <input type="radio" name="payment_method" value="cod" {% if not razorpay_configured %}checked{% endif %}>
@@ -76,6 +77,7 @@
                 {% else %}
                 <p class="muted-note">Cash on Delivery is unavailable for orders above {{ cart.cod_max_amount | inr }}.</p>
                 {% endif %}
+                </div>
             </div>
 
             <button type="submit" id="place-order-btn" class="btn-primary full-width" {% if not razorpay_configured and not cart.cod_eligible %}disabled{% endif %}>
@@ -107,8 +109,13 @@
             <input type="text" name="code" value="{{ cart.applied_coupon.code if cart.applied_coupon else '' }}" placeholder="Enter coupon code" aria-label="Coupon code">
             <button type="submit" class="btn-secondary">Apply</button>
         </form>
+        <div style="margin-bottom:0.6rem;">
+            <button type="button" id="checkout-coupon-clear" class="link-btn" {% if not cart.applied_coupon %}hidden{% endif %}>
+                Remove coupon{% if cart.applied_coupon %} ({{ cart.applied_coupon.code }}){% endif %}
+            </button>
+        </div>
 
-        <div class="summary-rows">
+        <div id="checkout-summary-rows" class="summary-rows">
             <div><span>Subtotal</span><strong>{{ cart.subtotal | inr }}</strong></div>
             {% if cart.discount_total > 0 %}
                 <div class="discount"><span>Discount</span><strong>-{{ cart.discount_total | inr }}</strong></div>

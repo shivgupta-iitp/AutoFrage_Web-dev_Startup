@@ -94,7 +94,7 @@
     font-weight: 600;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--color-amber);
+    color: var(--color-amber-text);
     margin-bottom: 0.35rem;
 }
 
@@ -111,9 +111,10 @@
 
 .mobile-nav-heading {
     font-size: 0.68rem;
+    font-weight: 600;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--color-amber);
+    color: var(--color-amber-text);
     margin-top: 0.4rem;
 }
 
@@ -245,9 +246,10 @@
     display: inline-block;
     margin-top: 1.2rem;
     font-size: 0.75rem;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.14em;
-    color: var(--color-champagne);
+    color: var(--color-amber-text);
 }
 
 .pill-grid {
@@ -388,7 +390,8 @@
 
 .card-rating {
     font-size: 0.78rem;
-    color: var(--color-champagne);
+    font-weight: 500;
+    color: var(--color-amber-text);
     margin-bottom: 0.4rem;
 }
 
@@ -939,7 +942,8 @@
 
 .drawer-ship-note {
     font-size: 0.78rem;
-    color: var(--color-champagne);
+    font-weight: 500;
+    color: var(--color-amber-text);
     margin-bottom: 0.7rem;
 }
 
@@ -959,8 +963,11 @@
 
 .mobile-nav-list {
     display: grid;
-    padding: 1.5rem;
-    gap: 1rem;
+    flex: 1;
+    overflow-y: auto;
+    align-content: start;
+    padding: 1.25rem 1.5rem 2rem;
+    gap: 0.85rem;
 }
 
 .mobile-nav-list a,
@@ -1330,10 +1337,13 @@ body:has(.drawer.open) .toast-container {
 .admin-thumb-strip { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
 .admin-thumb-item { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; font-size: 0.72rem; }
 .admin-mini-thumb { width: 48px; height: 56px; object-fit: cover; border: 1px solid var(--color-border); }
-.admin-modal-card { width: min(720px, 100%); max-width: 100%; max-height: 88vh; overflow-y: auto; padding-top: 0; }
+.admin-modal-card { width: min(720px, 100%); max-width: 100%; max-height: 88vh; overflow-y: auto; padding-top: 0; padding-bottom: 2rem; }
 .admin-modal-card .modal-header { position: sticky; top: 0; background: var(--color-ivory); z-index: 2; padding-top: 1.8rem; padding-bottom: 0.65rem; border-bottom: 1px solid var(--color-border); }
 .admin-modal-card .form-row { margin-bottom: 0.75rem; gap: 0.75rem; }
 .admin-modal-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-top: 1rem; }
+.admin-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.85rem; margin-top: 0.75rem; }
+.admin-form-actions .btn-primary,
+.admin-form-actions .btn-secondary { width: auto; }
 
 @media (max-width: 600px) {
     .card-panel { padding: 1.1rem; }
@@ -1401,6 +1411,15 @@ body:has(.drawer.open) .toast-container {
     gap: 1rem;
 }
 
+.pdp-zoom-btn {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: zoom-in;
+}
+
 .zoom-modal-card {
     width: min(820px, 100%);
     text-align: center;
@@ -1457,7 +1476,8 @@ body:has(.drawer.open) .toast-container {
 }
 
 @media (max-width: 768px) {
-    .main-content { padding-bottom: 5rem; }
+    body:has(.sticky-mobile-pdp) .main-content { padding-bottom: 5.5rem; }
+    body:has(.sticky-mobile-pdp) .dpdp-banner { bottom: 5.25rem; }
     .mobile-menu-btn { display: inline-block; }
     .hide-sm { display: none; }
     .cart-line-card { grid-template-columns: 76px 1fr; }
@@ -1470,11 +1490,15 @@ body:has(.drawer.open) .toast-container {
         z-index: 900;
         background: var(--color-white);
         border-top: 1px solid var(--color-border);
-        padding: 0.8rem 1.2rem;
+        padding: 0.75rem 1rem;
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 0.75rem;
         box-shadow: var(--shadow-hover);
     }
+    .sticky-mobile-pdp > div { min-width: 0; }
+    .sticky-mobile-pdp strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sticky-mobile-pdp span { display: block; font-size: 0.85rem; color: var(--color-muted); }
+    .sticky-mobile-pdp .btn-primary { white-space: nowrap; flex-shrink: 0; min-height: 44px; padding: 0.65rem 1.1rem; }
 }

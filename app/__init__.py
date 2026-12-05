@@ -93,7 +93,7 @@ def create_app(config_name=None, config_overrides=None):
             return
 
         load_current_user()
-        if not request.path.startswith('/api/'):
+        if not request.path.startswith('/api/') and request.path not in {'/health', '/health/ready', '/robots.txt', '/sitemap.xml'}:
             g.site_settings = get_public_site_settings()
             try:
                 from app.services.catalog_service import list_filter_facets
@@ -218,6 +218,24 @@ def create_app(config_name=None, config_overrides=None):
             if _is_api_request():
                 return api_error(err.description or err.name, status_code=err.code or 500, code=err.name.lower().replace(' ', '_'))
             return err
+        pg_code = getattr(err, 'code', None) or (err.args[0].get('code') if err.args and isinstance(err.args[0], dict) else None)
+        if pg_code == '22P02':
+            status = 404 if request.method in {'GET', 'DELETE'} else 422
+            code = 'not_found' if status == 404 else 'validation_error'
+            msg = 'The requested resource could not be found.' if status == 404 else 'Invalid identifier format.'
+            if _is_api_request():
+                return api_error(msg, status_code=status, code=code)
+            return render_template('errors/error.html', status_code=status, title='Not Found' if status == 404 else 'Invalid Request', message=msg), status
+        if pg_code == '23505':
+            msg = 'A record with this unique value already exists.'
+            if _is_api_request():
+                return api_error(msg, status_code=409, code='conflict')
+            return render_template('errors/error.html', status_code=409, title='Conflict', message=msg), 409
+        if pg_code in {'23503', '22007', '22008'}:
+            msg = 'Invalid reference or date/time value supplied.'
+            if _is_api_request():
+                return api_error(msg, status_code=422, code='validation_error')
+            return render_template('errors/error.html', status_code=422, title='Validation Error', message=msg), 422
         app.logger.exception('Unhandled exception: %s', err)
         if _is_api_request():
             return api_error('An unexpected server error occurred. Please try again.', status_code=500, code='internal_error')

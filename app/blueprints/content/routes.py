@@ -1,7 +1,7 @@
 """Editorial, legal policy, contact/grievance, newsletter, and SEO endpoints."""
 
 from xml.sax.saxutils import escape as xml_escape
-from flask import Blueprint, Response, current_app, render_template, request
+from flask import Blueprint, Response, current_app, redirect, render_template, request, url_for
 from app.middleware.auth import csrf_protect
 from app.services.catalog_service import list_all_published_for_sitemap, list_filter_facets
 from app.services.content_service import (
@@ -50,6 +50,11 @@ def about_page():
 @content_bp.route('/our-story')
 def story_page():
     return render_template('content/story.html')
+
+
+@content_bp.route('/story')
+def story_page_alias():
+    return redirect(url_for('content.story_page'), code=301)
 
 
 @content_bp.route('/faq')

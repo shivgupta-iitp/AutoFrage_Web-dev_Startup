@@ -1,6 +1,6 @@
 """Storefront SSR routes for AUTOFRAG."""
 
-from flask import Blueprint, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, redirect, render_template, request, url_for
 from app.extensions import get_supabase_admin
 from app.middleware.auth import csrf_protect
 from app.services.catalog_service import (
@@ -10,7 +10,8 @@ from app.services.catalog_service import (
 )
 from app.services.content_service import get_homepage_banners
 from app.utils.cache import storefront_cache
-from app.utils.rate_limit import rate_limit
+from app.utils.formatting import safe_int
+from app.utils.rate_limit import limiter
 from app.utils.responses import NotFoundError
 from app.validators.schemas import validate_email, validate_indian_phone
 
@@ -26,14 +27,14 @@ def _get_approved_review_highlights(limit=3):
         sb = get_supabase_admin()
         res = (
             sb.table('reviews')
-            .select('id, rating, title, body, is_verified_purchase, products(name, slug), profiles(full_name)')
+            .select('id, rating, title, body, reviewer_name, is_verified_purchase, products(name, slug), profiles(full_name)')
             .eq('status', 'approved')
             .order('created_at', desc=True)
             .limit(limit)
             .execute()
         )
         rows = res.data or []
-        storefront_cache.set(cache_key, rows, ttl_seconds=30)
+        storefront_cache.set(cache_key, rows, ttl=30)
         return rows
     except Exception:
         return []
@@ -49,7 +50,7 @@ def home():
     banners = get_homepage_banners()
     hero_banner = next((b for b in banners if b.get('placement') == 'hero'), banners[0] if banners else {})
 
-    all_featured = list_published_products({}, page=1, per_page=48)['items']
+    all_featured = list_published_products({}, page=1, per_page=200)['items']
     best_sellers = [p for p in all_featured if p.get('is_best_seller')][:4] or all_featured[:4]
     new_arrivals = [p for p in all_featured if p.get('is_new_arrival')][:4] or all_featured[:4]
     discovery_sets = [p for p in all_featured if p.get('is_discovery_set')][:4]
@@ -90,7 +91,8 @@ def shop():
         'discovery_set': request.args.get('discovery_set') in {'1', 'true'},
     }
     page = request.args.get('page', 1)
-    catalog = list_published_products(filters=filters, page=page, per_page=12)
+    per_page = safe_int(request.args.get('per_page', 12), default=12, minimum=1, maximum=48)
+    catalog = list_published_products(filters=filters, page=page, per_page=per_page)
     facets = list_filter_facets()
 
     return render_template(
@@ -130,6 +132,11 @@ def product_detail(slug):
     return render_template('store/product.html', product=product)
 
 
+@store_bp.route('/products/<slug>')
+def product_detail_alias(slug):
+    return redirect(url_for('store.product_detail', slug=slug), code=301)
+
+
 @store_bp.route('/fragrance-finder')
 def fragrance_finder():
     facets = list_filter_facets()
@@ -144,9 +151,16 @@ def track_order():
     contact = str(request.values.get('contact') or '').strip()
 
     if request.method == 'POST' or order_number:
-        limit_resp = rate_limit(max_requests=25, window_seconds=300, scope='track_order')(lambda: None)()
-        if limit_resp is not None:
-            return limit_resp
+        if not current_app.config.get('TESTING'):
+            ip = request.remote_addr or 'unknown'
+            if not limiter.is_allowed(f'track_order:{ip}', max_requests=25, window_seconds=300):
+                return render_template(
+                    'store/track_order.html',
+                    order=None,
+                    order_number=order_number,
+                    contact=contact,
+                    error_message='Too many order lookup attempts. Please wait a few minutes and try again.',
+                ), 429
 
     if request.method == 'POST':
         csrf_protect(lambda: None)()

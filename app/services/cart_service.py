@@ -5,7 +5,7 @@ from app.extensions import get_supabase_admin
 from app.services.content_service import get_public_site_settings
 from app.services.pricing_service import calculate_order_totals
 from app.utils.responses import ConflictError, NotFoundError, ValidationError
-from app.validators.schemas import validate_quantity
+from app.validators.schemas import parse_bool_flag, validate_quantity
 
 logger = logging.getLogger('autofrag.cart')
 
@@ -85,7 +85,7 @@ def get_cart_summary(user_id=None, guest_token=None, customer_email=None):
         'free_shipping_threshold': float(commerce_rules.get('free_shipping_threshold', 1999)),
         'amount_for_free_shipping': float(commerce_rules.get('free_shipping_threshold', 1999)),
         'tax_total': 0.0,
-        'gst_inclusive': bool(commerce_rules.get('gst_inclusive', True)),
+        'gst_inclusive': parse_bool_flag(commerce_rules.get('gst_inclusive'), True),
         'gst_rate_percent': int(float(commerce_rules.get('gst_rate', 0.18)) * 100),
         'grand_total': 0.0,
         'cod_eligible': False,
@@ -243,7 +243,7 @@ def add_item_to_cart(variant_id, quantity, user_id=None, guest_token=None):
 
 def update_cart_item_quantity(variant_id, quantity, user_id=None, guest_token=None):
     """Set exact quantity (or remove if 0) for a cart item with live stock check."""
-    if isinstance(quantity, bool):
+    if isinstance(quantity, (bool, float)):
         raise ValidationError('Quantity must be a whole number.')
     try:
         parsed_qty = int(quantity)
@@ -260,6 +260,20 @@ def update_cart_item_quantity(variant_id, quantity, user_id=None, guest_token=No
         return get_cart_summary(user_id=user_id, guest_token=guest_token)
 
     qty = validate_quantity(parsed_qty)
+    var_res = (
+        sb.table('product_variants')
+        .select('id, is_active, products(id, is_published)')
+        .eq('id', variant_id)
+        .limit(1)
+        .execute()
+    )
+    if not var_res.data:
+        raise NotFoundError('Selected size variant does not exist.')
+    variant = var_res.data[0]
+    product = variant.get('products') or {}
+    if not variant.get('is_active') or not product.get('is_published'):
+        raise ValidationError('This fragrance variant is currently unavailable.')
+
     inv_res = sb.table('inventory').select('stock_quantity, reserved_quantity').eq('variant_id', variant_id).limit(1).execute()
     available = 0
     if inv_res.data:

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from app.utils.formatting import to_decimal
 from app.utils.responses import ValidationError
+from app.validators.schemas import parse_bool_flag
 
 
 def _parse_iso_dt(value):
@@ -134,7 +135,7 @@ def calculate_order_totals(line_items, commerce_rules, coupon=None, customer_red
         shipping_fee = base_shipping
 
     gst_rate = _rule_decimal(commerce_rules, 'gst_rate', '0.18', quantize_to=None)
-    gst_inclusive = bool(commerce_rules.get('gst_inclusive', True))
+    gst_inclusive = parse_bool_flag(commerce_rules.get('gst_inclusive'), True)
 
     if gst_inclusive:
         # Extract GST component already included in retail MRP/selling prices
@@ -153,9 +154,9 @@ def calculate_order_totals(line_items, commerce_rules, coupon=None, customer_red
             Decimal('0.01'), rounding=ROUND_HALF_UP
         )
 
-    cod_enabled = bool(commerce_rules.get('cod_enabled', False))
+    cod_enabled = parse_bool_flag(commerce_rules.get('cod_enabled'), False)
     cod_max = _rule_decimal(commerce_rules, 'cod_max_amount', '5000.00')
-    cod_eligible = cod_enabled and (Decimal('0.00') < grand_total <= cod_max)
+    cod_eligible = cod_enabled and (Decimal('0.00') <= grand_total <= cod_max)
 
     return {
         'items': normalized_items,

@@ -26,8 +26,13 @@
             </p>
             <div class="hero-cta-row">
                 <a href="{{ hero_banner.get('cta_url', url_for('store.shop')) }}" class="btn-primary magnetic-btn">
-                    Discover the Collection
+                    {{ hero_banner.get('cta_label') or 'Discover the Collection' }}
                 </a>
+                {% if hero_banner.get('secondary_cta_label') and hero_banner.get('secondary_cta_url') %}
+                <a href="{{ hero_banner.get('secondary_cta_url') }}" class="btn-secondary">
+                    {{ hero_banner.get('secondary_cta_label') }}
+                </a>
+                {% endif %}
             </div>
         </div>
 
@@ -297,7 +302,7 @@
         {% for rev in review_highlights %}
         <article class="review-card reveal-item" style="--reveal-delay: {{ loop.index0 * 90 }}ms">
             <div class="review-header">
-                <strong>{{ rev.profiles.full_name if rev.profiles and rev.profiles.full_name else 'Verified Customer' }}</strong>
+                <strong>{{ (rev.profiles.full_name if rev.profiles and rev.profiles.full_name else None) or rev.reviewer_name or 'Verified Customer' }}</strong>
                 <span>&#9733; {{ rev.rating }}/5</span>
             </div>
             {% if rev.is_verified_purchase %}<span class="verified-badge">Verified Purchase</span>{% endif %}

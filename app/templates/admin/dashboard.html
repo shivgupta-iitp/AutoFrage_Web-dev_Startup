@@ -10,15 +10,15 @@
         <form method="POST" action="{{ url_for('admin.admin_logout') }}" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="link-btn">Sign Out</button></form>
     </div>
     <div class="admin-tabs" role="tablist">
-        <button type="button" class="tab-btn active" data-tab="overview">Overview</button>
-        <button type="button" class="tab-btn" data-tab="products">Products &amp; Inventory</button>
-        <button type="button" class="tab-btn" data-tab="orders">Orders</button>
-        <button type="button" class="tab-btn" data-tab="coupons">Coupons</button>
-        <button type="button" class="tab-btn" data-tab="reviews">Reviews</button>
-        <button type="button" class="tab-btn" data-tab="customers">Customers</button>
-        <button type="button" class="tab-btn" data-tab="newsletter">Newsletter</button>
-        <button type="button" class="tab-btn" data-tab="cms">CMS &amp; Settings</button>
-        <button type="button" class="tab-btn" data-tab="audit">Audit Logs</button>
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="products">Products &amp; Inventory</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="orders">Orders</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="coupons">Coupons</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="reviews">Reviews</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="customers">Customers</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="newsletter">Newsletter</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="cms">CMS &amp; Settings</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="audit">Audit Logs</button>
     </div>
 </section>
 
@@ -147,6 +147,8 @@
                             'is_best_seller': true if p.get('is_best_seller') else false,
                             'is_new_arrival': true if p.get('is_new_arrival') else false,
                             'is_perfume_of_month': true if p.get('is_perfume_of_month') else false,
+                            'is_discovery_set': true if p.get('is_discovery_set') else false,
+                            'is_gift_set': true if p.get('is_gift_set') else false,
                             'note_ids_by_layer': p.get('note_ids_by_layer') or {'top': [], 'heart': [], 'base': []}
                         } %}
                         <tr data-product-row data-product-name="{{ (p.name ~ ' ' ~ p.slug ~ ' ' ~ (p.fragrance_family or ''))|lower }}" data-product-status="{{ prod_status }}"{% if prod_status == 'archived' %} hidden{% endif %}>
@@ -360,13 +362,18 @@
     <!-- CUSTOMERS -->
     <div class="admin-panel" data-panel="customers">
         <div class="card-panel">
-            <h3>Registered Customers</h3>
+            <div class="admin-toolbar">
+                <h3>Customers ({{ customers|length }})</h3>
+                <div class="admin-filter-row">
+                    <input type="search" id="admin-customer-search" placeholder="Search name, email, or phone..." aria-label="Search customers">
+                </div>
+            </div>
             <div class="table-wrap">
                 <table class="admin-table">
-                    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Total Spent</th><th>Joined</th></tr></thead>
+                    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Total Spent</th><th>Since</th></tr></thead>
                     <tbody>
                         {% for cust in customers %}
-                        <tr>
+                        <tr data-customer-row data-customer-search="{{ ((cust.full_name or '') ~ ' ' ~ (cust.email or '') ~ ' ' ~ (cust.phone or ''))|lower }}">
                             <td>{{ cust.full_name or '—' }}</td>
                             <td>{{ cust.email }}</td>
                             <td>{{ cust.phone or '—' }}</td>
@@ -375,7 +382,7 @@
                             <td>{{ (cust.created_at or '')[:10] }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="6" class="muted-note">No registered customers yet.</td></tr>
+                        <tr><td colspan="6" class="muted-note">No customers yet.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -393,8 +400,10 @@
                 <label>Highlight CTA<input type="text" name="highlight" value="{{ ann.get('highlight', '') }}"></label>
                 <label>Link<input type="text" name="link" value="{{ ann.get('link', '/shop') }}"></label>
             </div>
-            <label class="checkbox-inline" style="margin-bottom:0.9rem;"><input type="checkbox" name="enabled" value="1" {% if ann.get('enabled', True) %}checked{% endif %}> Enabled</label>
-            <button type="submit" class="btn-primary">Save Announcement</button>
+            <div class="admin-form-actions">
+                <label class="checkbox-inline"><input type="checkbox" name="enabled" value="1" {% if ann.get('enabled', True) %}checked{% endif %}> Enabled</label>
+                <button type="submit" class="btn-primary">Save Announcement</button>
+            </div>
         </form>
 
         <!-- Homepage Banners -->
@@ -559,17 +568,22 @@
     <!-- AUDIT LOGS -->
     <div class="admin-panel" data-panel="audit">
         <div class="card-panel">
-            <h3>Admin Audit Logs</h3>
+            <div class="admin-toolbar">
+                <h3>Admin Audit Logs</h3>
+                <div class="admin-filter-row">
+                    <input type="search" id="admin-audit-search" placeholder="Filter by action, entity, or email..." aria-label="Search audit logs">
+                </div>
+            </div>
             <div class="table-wrap">
                 <table class="admin-table">
                     <thead><tr><th>Timestamp</th><th>Action</th><th>Entity</th><th>Details</th><th>IP</th></tr></thead>
                     <tbody>
                         {% for log in audit_logs %}
-                        <tr>
+                        <tr data-audit-row data-audit-search="{{ ((log.action or '') ~ ' ' ~ (log.entity_type or '') ~ ' ' ~ (log.entity_id or '') ~ ' ' ~ ((log.metadata or {}) | tojson))|lower }}">
                             <td>{{ (log.created_at or '')[:19]|replace('T', ' ') }}</td>
                             <td><strong>{{ log.action }}</strong></td>
                             <td>{{ log.entity_type }}{% if log.entity_id %}<br><small>{{ log.entity_id }}</small>{% endif %}</td>
-                            <td><small>{{ log.metadata or {} }}</small></td>
+                            <td><code>{{ (log.metadata or {}) | tojson }}</code></td>
                             <td>{{ log.ip_address or '—' }}</td>
                         </tr>
                         {% else %}
@@ -641,6 +655,8 @@
                 <label class="checkbox-inline"><input type="checkbox" name="is_best_seller" value="1"> Best Seller</label>
                 <label class="checkbox-inline"><input type="checkbox" name="is_new_arrival" value="1"> New Arrival</label>
                 <label class="checkbox-inline"><input type="checkbox" name="is_perfume_of_month" value="1"> Perfume of the Month</label>
+                <label class="checkbox-inline"><input type="checkbox" name="is_discovery_set" value="1"> Discovery Set</label>
+                <label class="checkbox-inline"><input type="checkbox" name="is_gift_set" value="1"> Gift Set</label>
             </div>
             <div class="admin-modal-actions">
                 <button type="submit" class="btn-primary">Save Changes</button>

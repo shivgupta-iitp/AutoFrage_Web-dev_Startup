@@ -73,7 +73,7 @@
     {% if pagination.total_pages > 1 %}
     <nav class="pagination container" aria-label="Catalogue pagination">
         {% for pnum in range(1, pagination.total_pages + 1) %}
-            <a href="{{ url_for('store.shop', page=pnum, q=filters.q, gender=filters.gender, category=filters.category, collection=filters.collection, family=filters.family, note=filters.note, size_ml=filters.size_ml, min_price=filters.min_price, max_price=filters.max_price, in_stock=('1' if filters.in_stock else None), sort=filters.sort) }}"
+            <a href="{{ url_for('store.shop', page=pnum, per_page=(pagination.per_page if pagination.per_page != 12 else None), q=filters.q, gender=filters.gender, category=filters.category, collection=filters.collection, family=filters.family, note=filters.note, size_ml=filters.size_ml, min_price=filters.min_price, max_price=filters.max_price, in_stock=('1' if filters.in_stock else None), sort=filters.sort) }}"
                class="page-link {% if pnum == pagination.page %}active{% endif %}"
                {% if pnum == pagination.page %}aria-current="page"{% endif %}>{{ pnum }}</a>
         {% endfor %}

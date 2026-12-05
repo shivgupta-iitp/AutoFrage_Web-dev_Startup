@@ -6,7 +6,7 @@ from app.extensions import get_supabase_admin
 from app.utils.cache import storefront_cache
 from app.utils.formatting import safe_int
 from app.utils.responses import NotFoundError
-from app.validators.schemas import validate_pincode
+from app.validators.schemas import parse_bool_flag, validate_pincode
 
 logger = logging.getLogger('autofrag.catalog')
 
@@ -199,7 +199,7 @@ def list_published_products(filters=None, page=1, per_page=12):
     """Query, filter, sort, and paginate published products from Supabase."""
     filters = filters or {}
     page = safe_int(page, default=1, minimum=1, maximum=200)
-    per_page = safe_int(per_page, default=12, minimum=1, maximum=48)
+    per_page = safe_int(per_page, default=12, minimum=1, maximum=200)
 
     try:
         hydrated = _get_all_published_hydrated()
@@ -366,16 +366,27 @@ def get_published_product_by_slug(slug, include_unpublished=False):
         })
     product['reviews'] = reviews
 
-    # Related products in same fragrance family or collection
+    # Related products: prioritize same fragrance family or collection, then fill up to 4
     rel_res = (
         sb.table('products')
         .select('*, categories(id, name, slug), collections(id, name, slug)')
         .eq('is_published', True)
         .neq('id', product['id'])
-        .limit(4)
+        .limit(24)
         .execute()
     )
-    product['related_products'] = _hydrate_products(rel_res.data or [], sb)
+    rel_candidates = _hydrate_products(rel_res.data or [], sb)
+    p_family = str(product.get('fragrance_family') or '').strip().lower()
+    p_col_id = product.get('collection_id')
+    rel_candidates.sort(
+        key=lambda cand: (
+            0 if (p_col_id and cand.get('collection_id') == p_col_id) else 1,
+            0 if (p_family and str(cand.get('fragrance_family') or '').strip().lower() == p_family) else 1,
+            not cand.get('is_featured', False),
+            cand.get('name', ''),
+        )
+    )
+    product['related_products'] = rel_candidates[:4]
     return product
 
 
@@ -387,7 +398,7 @@ def check_pincode_delivery(pincode, commerce_rules=None):
         'estimated_delivery_days',
         '3–6 business days via compliant surface courier (subject to courier hazmat/SDS acceptance)',
     )
-    cod_enabled = bool(commerce_rules.get('cod_enabled', False))
+    cod_enabled = parse_bool_flag(commerce_rules.get('cod_enabled'), False)
     return {
         'pincode': cleaned,
         'serviceable': True,

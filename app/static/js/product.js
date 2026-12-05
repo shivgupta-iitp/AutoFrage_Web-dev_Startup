@@ -66,9 +66,24 @@ document.addEventListener('DOMContentLoaded', () => {
         [addBtn, buyBtn, stickyBtn].forEach((b) => {
             if (b) b.disabled = stock <= 0;
         });
+        if (qtyInput) {
+            const currentQty = Math.max(1, Number(qtyInput.value || 1));
+            const maxAllowed = stock > 0 ? Math.min(20, stock) : 1;
+            qtyInput.value = String(Math.min(currentQty, maxAllowed));
+        }
     }
 
-    if (activeChip) applyVariant(activeChip);
+    if (activeChip) {
+        applyVariant(activeChip);
+    } else {
+        if (stockEl) {
+            stockEl.textContent = 'Out of stock';
+            stockEl.className = 'stock-badge out';
+        }
+        [addBtn, buyBtn, stickyBtn].forEach((b) => {
+            if (b) b.disabled = true;
+        });
+    }
 
     root.querySelectorAll('.variant-chip').forEach((chip) => {
         chip.addEventListener('click', () => applyVariant(chip));
@@ -83,18 +98,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    if (mainImage && zoomModal && zoomImg) {
+    const zoomTrigger = document.getElementById('pdp-zoom-trigger') || mainImage;
+    if (zoomTrigger && mainImage && zoomModal && zoomImg) {
         const openZoomModal = () => {
             zoomImg.src = mainImage.src;
             openDrawer('image-zoom-modal');
         };
-        mainImage.addEventListener('click', openZoomModal);
-        mainImage.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                openZoomModal();
-            }
-        });
+        zoomTrigger.addEventListener('click', openZoomModal);
     }
 
     // Quantity controls
@@ -107,7 +117,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (incBtn && qtyInput) {
         incBtn.addEventListener('click', () => {
-            const maxAllowed = selectedVariant ? Math.min(20, selectedVariant.stock || 1) : 20;
+            const stockLimit = selectedVariant && selectedVariant.stock > 0 ? selectedVariant.stock : 1;
+            const maxAllowed = selectedVariant ? Math.min(20, stockLimit) : 20;
             qtyInput.value = String(Math.min(maxAllowed, Number(qtyInput.value || 1) + 1));
         });
     }
@@ -179,22 +190,42 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (ids.length) {
                     const res = await apiFetch(`/api/v1/products?ids=${encodeURIComponent(ids.join(','))}&per_page=48`);
                     if (res && Array.isArray(res.data)) {
-                        const validIds = new Set(res.data.map((p) => String(p.id)));
-                        const validSlugs = new Set(res.data.map((p) => p.slug));
-                        validOthers = othersRaw.filter((item) => (item.id ? validIds.has(String(item.id)) : validSlugs.has(item.slug)));
+                        const byId = new Map(res.data.map((p) => [String(p.id), p]));
+                        const bySlug = new Map(res.data.map((p) => [p.slug, p]));
+                        validOthers = othersRaw
+                            .map((item) => {
+                                const live = (item.id && byId.get(String(item.id))) || bySlug.get(item.slug);
+                                if (!live) return null;
+                                return {
+                                    id: live.id,
+                                    slug: live.slug,
+                                    name: live.name,
+                                    image: live.image_url || item.image,
+                                    price: live.min_price ?? item.price,
+                                    family: live.fragrance_family || live.concentration || '',
+                                };
+                            })
+                            .filter(Boolean);
                     }
                 }
                 localStorage.setItem(key, JSON.stringify([list[0], ...validOthers]));
                 if (recentHost && validOthers.length) {
                     document.getElementById('recently-viewed-section').style.display = 'block';
                     recentHost.innerHTML = validOthers.map((item) => `
-                        <a href="/product/${encodeURIComponent(item.slug || '')}" class="product-card">
-                            <div class="product-image"><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy"></div>
+                        <article class="product-card">
+                            <div class="product-image">
+                                <a href="/product/${encodeURIComponent(item.slug || '')}" aria-label="${escapeHtml(item.name)}">
+                                    <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy">
+                                </a>
+                            </div>
                             <div class="product-info">
-                                <h3>${escapeHtml(item.name)}</h3>
+                                <a href="/product/${encodeURIComponent(item.slug || '')}" class="product-card-link">
+                                    ${item.family ? `<div class="family">${escapeHtml(item.family)}</div>` : ''}
+                                    <h3>${escapeHtml(item.name)}</h3>
+                                </a>
                                 <div class="product-price">${formatInr(item.price)}</div>
                             </div>
-                        </a>
+                        </article>
                     `).join('');
                 }
             } else {

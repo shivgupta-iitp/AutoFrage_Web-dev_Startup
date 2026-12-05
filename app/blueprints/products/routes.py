@@ -68,7 +68,7 @@ def api_check_pincode(pincode):
 @rate_limit(max_requests=20, window_seconds=300, scope='fragrance_finder')
 def api_fragrance_finder():
     preferences = request.get_json(silent=True) or {}
-    catalog = list_published_products(filters={}, page=1, per_page=48)
+    catalog = list_published_products(filters={}, page=1, per_page=200)
     matches = score_products_for_quiz(catalog['items'], preferences)
     matches_payload = []
     for m in matches:
